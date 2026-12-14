@@ -1,12 +1,15 @@
 import { Camera, Clock, Compass, MapPin, Phone, Sparkles } from 'lucide-react';
 import type { ExperienceCentreData, NavRoute } from '../types/kumbh';
+import type { TranslationBundle } from '../data/translations';
 
 interface ExperienceCentrePageProps {
+  t: TranslationBundle;
   data: ExperienceCentreData;
   onNavigate: (route: NavRoute) => void;
 }
 
 export function ExperienceCentrePage({
+  t,
   data,
   onNavigate,
 }: ExperienceCentrePageProps) {
@@ -17,7 +20,7 @@ export function ExperienceCentrePage({
         <div className="space-y-3 max-w-3xl">
           <p className="text-xs font-medium text-[#D95F02]">{data.statusNote}</p>
           <h1 className="font-display text-4xl sm:text-5xl font-semibold text-[#0B1F3A]">
-            Kumbh Experience Centre
+            {t.experienceCentrePage.title}
           </h1>
           <p className="text-base text-slate-600 leading-relaxed">
             {data.overview}
@@ -50,7 +53,7 @@ export function ExperienceCentrePage({
         <div className="bg-white border border-stone-200 rounded-xl p-6 space-y-2">
           <MapPin className="w-5 h-5 text-[#D95F02]" aria-hidden="true" />
           <h2 className="text-base font-semibold text-[#0B1F3A]">
-            Centre Location & Address
+            {t.experienceCentrePage.locationTitle}
           </h2>
           <p className="text-sm text-slate-600 leading-relaxed">
             {data.locationAddress}
@@ -60,7 +63,7 @@ export function ExperienceCentrePage({
         <div className="bg-white border border-stone-200 rounded-xl p-6 space-y-2">
           <Clock className="w-5 h-5 text-[#D95F02]" aria-hidden="true" />
           <h2 className="text-base font-semibold text-[#0B1F3A]">
-            Opening Hours
+            {t.experienceCentrePage.hoursTitle}
           </h2>
           <p className="text-sm text-slate-600 leading-relaxed">
             {data.openingHours}
@@ -70,7 +73,7 @@ export function ExperienceCentrePage({
         <div className="bg-white border border-stone-200 rounded-xl p-6 space-y-2">
           <Phone className="w-5 h-5 text-[#D95F02]" aria-hidden="true" />
           <h2 className="text-base font-semibold text-[#0B1F3A]">
-            Contact Information
+            {t.experienceCentrePage.contactTitle}
           </h2>
           <p className="text-sm text-slate-600 leading-relaxed">
             {data.contactInfo}
@@ -83,34 +86,33 @@ export function ExperienceCentrePage({
         <section className="bg-white border border-stone-200 rounded-xl p-7 space-y-3">
           <Compass className="w-5 h-5 text-[#0B1F3A]" aria-hidden="true" />
           <h2 className="font-display text-2xl font-semibold text-[#0B1F3A]">
-            Exhibition & Cultural Details
+            {t.experienceCentrePage.exhibitionsTitle}
           </h2>
           <p className="text-sm text-slate-600 leading-relaxed">
             {data.exhibitionsSummary}
           </p>
           <p className="text-xs text-[#B4842B]">
-            Final gallery curations awaiting official confirmation.
+            {t.common.awaitingConfirmation}
           </p>
         </section>
 
         <section className="bg-white border border-stone-200 rounded-xl p-7 space-y-3">
           <Sparkles className="w-5 h-5 text-[#0B1F3A]" aria-hidden="true" />
           <h2 className="font-display text-2xl font-semibold text-[#0B1F3A]">
-            Digital Interactive & Visitor Facilities
+            {t.experienceCentrePage.facilitiesTitle}
           </h2>
           <p className="text-sm text-slate-600 leading-relaxed">
             {data.facilitiesSummary}
           </p>
           <p className="text-xs text-[#B4842B]">
-            Facility availability and timed-slot bookings awaiting official
-            confirmation.
+            {t.common.awaitingConfirmation}
           </p>
         </section>
 
         <section className="bg-white border border-stone-200 rounded-xl p-7 space-y-3">
           <Camera className="w-5 h-5 text-[#0B1F3A]" aria-hidden="true" />
           <h2 className="font-display text-2xl font-semibold text-[#0B1F3A]">
-            Photography & Visitor Guidelines
+            {t.experienceCentrePage.guidelinesTitle}
           </h2>
           <p className="text-sm text-slate-600 leading-relaxed">
             {data.guidelinesSummary}
@@ -138,7 +140,7 @@ export function ExperienceCentrePage({
               onClick={() => onNavigate('handholding')}
               className="px-4 py-2 bg-[#0B1F3A] text-white text-xs font-semibold rounded-lg cursor-pointer"
             >
-              View Nashik Transit Guidance
+              {t.experienceCentrePage.transitButton}
             </button>
           </div>
         </section>

@@ -2,6 +2,7 @@ import {
   Accessibility,
   CheckCircle2,
   Compass,
+  ExternalLink,
   HeartHandshake,
   HelpCircle,
   Hospital,
@@ -11,15 +12,24 @@ import {
   Send,
   Train,
 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { User } from 'firebase/auth';
 import { VERIFIED_FAQS } from '../data/kumbhSeedData';
-import type { AssistanceCategory, FaqEntry } from '../types/kumbh';
+import type {
+  AssistanceCategory,
+  AssistanceRequestRecord,
+  FaqEntry,
+} from '../types/kumbh';
+import type { TranslationBundle } from '../data/translations';
 import { matchFaqAssistant } from '../utils/platformLogic';
-import { createAssistanceRequest } from '../services/kumbhService';
-import { signInWithGooglePopup } from '../lib/firebase';
+import {
+  createAssistanceRequest,
+  fetchMyAssistanceRequests,
+} from '../services/kumbhService';
+import { ensurePilgrimSession, signInWithGoogle } from '../lib/firebase';
 
 interface HandholdingPageProps {
+  t: TranslationBundle;
   user: User | null;
 }
 
@@ -29,7 +39,7 @@ interface ChatTurn {
   sourceTitle?: string;
 }
 
-export function HandholdingPage({ user }: HandholdingPageProps) {
+export function HandholdingPage({ t, user }: HandholdingPageProps) {
   const [faqQuery, setFaqQuery] = useState('');
   const [assistantInput, setAssistantInput] = useState('');
   const [chatHistory, setChatHistory] = useState<ChatTurn[]>([
@@ -39,6 +49,8 @@ export function HandholdingPage({ user }: HandholdingPageProps) {
     },
   ]);
 
+  const chatContainerRef = useRef<HTMLDivElement | null>(null);
+
   // Assistance request form
   const [reqName, setReqName] = useState('');
   const [reqCategory, setReqCategory] = useState<AssistanceCategory>('Senior Citizen');
@@ -46,6 +58,25 @@ export function HandholdingPage({ user }: HandholdingPageProps) {
   const [reqSubmitting, setReqSubmitting] = useState(false);
   const [reqConfirmId, setReqConfirmId] = useState<string | null>(null);
   const [reqError, setReqError] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [myRequests, setMyRequests] = useState<AssistanceRequestRecord[]>([]);
+
+  useEffect(() => {
+    if (!user) {
+      setMyRequests([]);
+      return;
+    }
+    fetchMyAssistanceRequests(user.uid)
+      .then((rows) => setMyRequests(rows))
+      .catch(() => setMyRequests([]));
+  }, [user]);
+
+  useEffect(() => {
+    const el = chatContainerRef.current;
+    if (el) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [chatHistory]);
 
   const filteredFaqs = VERIFIED_FAQS.filter((f) => {
     const q = faqQuery.trim().toLowerCase();
@@ -53,7 +84,8 @@ export function HandholdingPage({ user }: HandholdingPageProps) {
     return (
       f.question.toLowerCase().includes(q) ||
       f.answer.toLowerCase().includes(q) ||
-      f.category.toLowerCase().includes(q)
+      f.category.toLowerCase().includes(q) ||
+      f.keywords.some((kw) => kw.toLowerCase().includes(q))
     );
   });
 
@@ -85,9 +117,18 @@ export function HandholdingPage({ user }: HandholdingPageProps) {
     askAssistant(assistantInput);
   };
 
+  const handleGoogleSignIn = async () => {
+    setAuthError('');
+    const res = await signInWithGoogle();
+    if (res.error) {
+      setAuthError(res.error);
+    }
+  };
+
   const handleRequestSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setReqError('');
+    setAuthError('');
     if (reqName.trim().length < 2) {
       setReqError('Please enter your full name.');
       return;
@@ -96,19 +137,38 @@ export function HandholdingPage({ user }: HandholdingPageProps) {
       setReqError('Please describe the assistance needed (at least 10 characters).');
       return;
     }
-    if (!user) {
-      setReqError('Please sign in with Google to submit a tracked assistance request.');
-      return;
-    }
+
     setReqSubmitting(true);
     try {
+      const session = user ? { user } : await ensurePilgrimSession();
+      if (!session.user) {
+        setReqError(
+          session.error ??
+            'Please sign in with Google to submit a tracked assistance request.',
+        );
+        return;
+      }
+
+      const activeUser = session.user;
       const res = await createAssistanceRequest(
-        user.uid,
+        activeUser.uid,
         reqName,
         reqCategory,
         reqDetails,
       );
       setReqConfirmId(res.requestId);
+      setMyRequests((prev) => [
+        {
+          id: res.id,
+          requestId: res.requestId,
+          ownerUid: activeUser.uid,
+          requesterName: reqName.trim(),
+          category: reqCategory,
+          details: reqDetails.trim(),
+          status: 'Open',
+        },
+        ...prev,
+      ]);
       setReqName('');
       setReqDetails('');
     } catch (err) {
@@ -124,15 +184,13 @@ export function HandholdingPage({ user }: HandholdingPageProps) {
       <div className="pb-8 border-b border-stone-200">
         <div className="space-y-3 max-w-3xl">
           <p className="text-xs font-medium text-[#D95F02]">
-            Pilgrim Handholding & Support Ecosystem
+            {t.handholdingPage.kicker}
           </p>
           <h1 className="font-display text-4xl sm:text-5xl font-semibold text-[#0B1F3A]">
-            Pilgrim Assistance & First-Time Guide
+            {t.handholdingPage.title}
           </h1>
           <p className="text-sm text-slate-600 leading-relaxed">
-            Step-by-step preparation, transit routes to Nashik, ghat orientation,
-            medical and emergency directories, accessibility support, and our
-            verified FAQ informational assistant.
+            {t.handholdingPage.subtitle}
           </p>
         </div>
       </div>
@@ -143,10 +201,10 @@ export function HandholdingPage({ user }: HandholdingPageProps) {
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-xs font-medium text-[#F4A261]">
               <PhoneCall className="w-4 h-4" aria-hidden="true" />
-              <span>Emergency Contact Directory (India)</span>
+              <span>{t.handholdingPage.emergencyKicker}</span>
             </div>
             <h2 className="font-display text-3xl font-semibold">
-              Immediate Helpline Numbers
+              {t.handholdingPage.emergencyTitle}
             </h2>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
@@ -257,16 +315,17 @@ export function HandholdingPage({ user }: HandholdingPageProps) {
           <div className="flex items-start justify-between gap-4 pb-4 border-b border-stone-200">
             <div>
               <p className="text-xs font-medium text-[#D95F02]">
-                Informational Assistant · Verified FAQ Module
+                {t.handholdingPage.assistantKicker}
               </p>
               <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#0B1F3A]">
-                Ask Pilgrim Assistance
+                {t.handholdingPage.assistantTitle}
               </h2>
             </div>
             <MessageSquare className="w-5 h-5 text-[#0B1F3A] shrink-0" aria-hidden="true" />
           </div>
 
           <div
+            ref={chatContainerRef}
             className="space-y-3 max-h-[340px] overflow-y-auto pr-1"
             aria-live="polite"
           >
@@ -317,7 +376,7 @@ export function HandholdingPage({ user }: HandholdingPageProps) {
               type="text"
               value={assistantInput}
               onChange={(e) => setAssistantInput(e.target.value)}
-              placeholder="Ask about ghats, rail/air transit, medical help..."
+              placeholder="Ask about ghats, rail/air transit, medical help (EN/HI/MR)..."
               className="flex-1 px-3.5 py-2.5 text-sm border border-stone-200 rounded-lg focus:outline-none focus:border-[#0B1F3A]"
             />
             <button
@@ -325,7 +384,7 @@ export function HandholdingPage({ user }: HandholdingPageProps) {
               className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#D95F02] hover:bg-[#C25200] text-white text-xs font-semibold rounded-lg cursor-pointer whitespace-nowrap"
             >
               <Send className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Ask</span>
+              <span>{t.handholdingPage.askButton}</span>
             </button>
           </form>
         </section>
@@ -334,10 +393,10 @@ export function HandholdingPage({ user }: HandholdingPageProps) {
         <section className="lg:col-span-5 bg-white border border-stone-200 rounded-xl p-6 sm:p-7 space-y-5">
           <div>
             <p className="text-xs font-medium text-[#D95F02]">
-              Direct Support Desk
+              {t.handholdingPage.requestKicker}
             </p>
             <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#0B1F3A]">
-              Request Special Assistance
+              {t.handholdingPage.requestTitle}
             </h2>
           </div>
 
@@ -354,15 +413,30 @@ export function HandholdingPage({ user }: HandholdingPageProps) {
           {!user && (
             <div className="bg-[#FAF9F6] border border-stone-200 rounded-lg p-4 space-y-2.5">
               <p className="text-xs text-slate-600">
-                Sign in with Google to submit a tracked assistance request.
+                Submit immediately as a guest session, or optionally sign in with
+                Google to sync tracked assistance requests.
               </p>
               <button
                 type="button"
-                onClick={() => void signInWithGooglePopup()}
+                onClick={() => void handleGoogleSignIn()}
                 className="px-4 py-2 bg-[#0B1F3A] text-white text-xs font-semibold rounded-lg cursor-pointer"
               >
-                Sign in with Google
+                {t.common.signInGoogle}
               </button>
+              {authError && (
+                <div role="alert" className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded p-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <span>{authError}</span>
+                  <a
+                    href={typeof window !== 'undefined' ? window.location.href : '#'}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 font-semibold underline"
+                  >
+                    <span>{t.navbar.openNewTab}</span>
+                    <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                  </a>
+                </div>
+              )}
             </div>
           )}
 
@@ -424,9 +498,37 @@ export function HandholdingPage({ user }: HandholdingPageProps) {
               disabled={reqSubmitting}
               className="w-full py-2.5 bg-[#0B1F3A] hover:bg-[#163156] disabled:opacity-60 text-white text-xs font-semibold rounded-lg cursor-pointer"
             >
-              {reqSubmitting ? 'Submitting...' : 'Submit Assistance Request'}
+              {reqSubmitting ? t.common.loading : t.handholdingPage.requestButton}
             </button>
           </form>
+
+          {myRequests.length > 0 && (
+            <div className="pt-4 border-t border-stone-200 space-y-2.5">
+              <h3 className="text-xs font-semibold text-[#0B1F3A]">
+                {t.handholdingPage.myRequestsTitle} ({myRequests.length})
+              </h3>
+              <div className="space-y-2 max-h-48 overflow-y-auto">
+                {myRequests.map((req) => (
+                  <div
+                    key={req.id}
+                    className="p-3 bg-[#FAF9F6] border border-stone-200 rounded-lg text-xs space-y-1"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono font-semibold text-[#D95F02]">
+                        {req.requestId}
+                      </span>
+                      <span className="font-semibold text-[#0B1F3A]">
+                        {req.status}
+                      </span>
+                    </div>
+                    <p className="text-slate-700">
+                      {req.category} · {req.requesterName}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </section>
       </div>
 
@@ -436,7 +538,7 @@ export function HandholdingPage({ user }: HandholdingPageProps) {
           <div className="flex items-center gap-2">
             <HelpCircle className="w-5 h-5 text-[#D95F02]" aria-hidden="true" />
             <h2 className="font-display text-3xl font-semibold text-[#0B1F3A]">
-              Frequently Asked Questions
+              {t.handholdingPage.faqTitle}
             </h2>
           </div>
           <input

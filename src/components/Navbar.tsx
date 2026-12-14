@@ -1,8 +1,9 @@
-import { Menu, X, Globe, ShieldCheck } from 'lucide-react';
+import { ExternalLink, Globe, LogIn, LogOut, Menu, ShieldCheck, X } from 'lucide-react';
 import { useState } from 'react';
 import type { User } from 'firebase/auth';
 import type { LanguageCode, NavRoute } from '../types/kumbh';
 import type { TranslationBundle } from '../data/translations';
+import { signInWithGoogle, signOutUser } from '../lib/firebase';
 
 interface NavbarProps {
   activeRoute: NavRoute;
@@ -24,6 +25,8 @@ export function Navbar({
   isAdmin,
 }: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [authError, setAuthError] = useState('');
+  const [signingIn, setSigningIn] = useState(false);
 
   const navItems: { route: NavRoute; label: string }[] = [
     { route: 'home', label: t.nav.home },
@@ -39,6 +42,25 @@ export function Navbar({
   const handleNavClick = (route: NavRoute) => {
     onNavigate(route);
     setMobileOpen(false);
+  };
+
+  const handleSignIn = async () => {
+    setAuthError('');
+    setSigningIn(true);
+    const res = await signInWithGoogle();
+    setSigningIn(false);
+    if (res.error) {
+      setAuthError(res.error);
+    }
+  };
+
+  const handleSignOut = async () => {
+    setAuthError('');
+    try {
+      await signOutUser();
+    } catch {
+      // Ignore transient signout failure
+    }
   };
 
   return (
@@ -74,10 +96,31 @@ export function Navbar({
                 </span>
               ))}
             </div>
-            {user && (
-              <span className="hidden sm:inline text-white/70 truncate max-w-[160px]">
-                {user.email}
-              </span>
+
+            {user ? (
+              <div className="hidden sm:flex items-center gap-2.5 border-l border-white/15 pl-3">
+                <span className="text-white/75 truncate max-w-[160px]">
+                  {user.isAnonymous ? t.navbar.guestActive : user.email}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void handleSignOut()}
+                  className="inline-flex items-center gap-1 text-[#F4A261] hover:text-white whitespace-nowrap cursor-pointer"
+                >
+                  <LogOut className="w-3 h-3" aria-hidden="true" />
+                  <span>{t.navbar.signOut}</span>
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={signingIn}
+                onClick={() => void handleSignIn()}
+                className="hidden sm:inline-flex items-center gap-1 text-white/85 hover:text-white border-l border-white/15 pl-3 whitespace-nowrap cursor-pointer disabled:opacity-60"
+              >
+                <LogIn className="w-3 h-3 text-[#F4A261]" aria-hidden="true" />
+                <span>{t.navbar.signIn}</span>
+              </button>
             )}
           </div>
         </div>
@@ -140,7 +183,7 @@ export function Navbar({
               }`}
             >
               <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{isAdmin ? 'Admin Console' : t.nav.adminLogin}</span>
+              <span>{isAdmin ? t.nav.adminConsole : t.nav.adminLogin}</span>
             </button>
 
             <button
@@ -178,19 +221,75 @@ export function Navbar({
                 </button>
               );
             })}
-            <div className="pt-3 border-t border-stone-200">
+            <div className="pt-3 border-t border-stone-200 space-y-2">
+              {user ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void handleSignOut();
+                    setMobileOpen(false);
+                  }}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 border border-stone-200 text-[#0B1F3A] text-xs font-semibold rounded-lg cursor-pointer"
+                >
+                  <LogOut className="w-4 h-4" aria-hidden="true" />
+                  <span>
+                    {user.isAnonymous ? t.navbar.guestActive : user.email} · {t.navbar.signOut}
+                  </span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void handleSignIn();
+                    setMobileOpen(false);
+                  }}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 border border-stone-200 text-[#0B1F3A] text-xs font-semibold rounded-lg cursor-pointer"
+                >
+                  <LogIn className="w-4 h-4" aria-hidden="true" />
+                  <span>{t.common.signInGoogle}</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => handleNavClick('admin')}
                 className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-[#0B1F3A] text-white text-sm font-semibold rounded-lg cursor-pointer"
               >
                 <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-                <span>{isAdmin ? 'Admin Console' : t.nav.adminLogin}</span>
+                <span>{isAdmin ? t.nav.adminConsole : t.nav.adminLogin}</span>
               </button>
             </div>
           </nav>
         )}
       </header>
+
+      {authError && (
+        <div
+          role="alert"
+          className="bg-amber-50 border-b border-amber-200 px-4 py-2.5 text-xs text-amber-950"
+        >
+          <div className="max-w-[1280px] mx-auto flex flex-wrap items-center justify-between gap-3">
+            <span>{authError}</span>
+            <div className="flex items-center gap-3 shrink-0">
+              <a
+                href={typeof window !== 'undefined' ? window.location.href : '#'}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 font-semibold text-[#0B1F3A] underline"
+              >
+                <span>{t.navbar.openNewTab}</span>
+                <ExternalLink className="w-3 h-3" aria-hidden="true" />
+              </a>
+              <button
+                type="button"
+                onClick={() => setAuthError('')}
+                className="font-semibold text-amber-900 hover:underline cursor-pointer"
+              >
+                {t.navbar.dismiss}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

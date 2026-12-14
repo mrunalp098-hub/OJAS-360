@@ -284,7 +284,7 @@ service cloud.firestore {
     match /volunteers/{volunteerId} {
       allow get: if isValidId(volunteerId);
       allow list: if true;
-      allow create: if isVerifiedUser()
+      allow create: if isSignedIn()
         && isValidId(volunteerId)
         && isValidVolunteerPublic(incoming())
         && incoming().ownerUid == request.auth.uid
@@ -294,7 +294,7 @@ service cloud.firestore {
           isAdmin() ||
           (incoming().status == 'Pending' && incoming().assignedDepartment == 'Unassigned')
         );
-      allow update: if isVerifiedUser()
+      allow update: if isSignedIn()
         && isValidId(volunteerId)
         && isValidVolunteerPublic(incoming())
         && incoming().ownerUid == existing().ownerUid
@@ -311,13 +311,13 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly(['preferredDates', 'availableSlots', 'experienceSummary', 'updatedAt'])
           )
         );
-      allow delete: if isVerifiedUser() && isValidId(volunteerId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow delete: if isSignedIn() && isValidId(volunteerId) && (existing().ownerUid == request.auth.uid || isAdmin());
 
       // Strictly private volunteer PII subcollection
       match /private/{docId} {
         allow get: if isValidId(volunteerId) && docId == 'pii' && isSignedIn() && (existing().ownerUid == request.auth.uid || isAdmin());
         allow list: if false;
-        allow create: if isVerifiedUser()
+        allow create: if isSignedIn()
           && isValidId(volunteerId)
           && docId == 'pii'
           && isValidVolunteerPrivatePii(incoming())
@@ -325,7 +325,7 @@ service cloud.firestore {
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time
           && existsAfter(/databases/$(database)/documents/volunteers/$(volunteerId));
-        allow update: if isVerifiedUser()
+        allow update: if isSignedIn()
           && isValidId(volunteerId)
           && docId == 'pii'
           && isValidVolunteerPrivatePii(incoming())
@@ -339,7 +339,7 @@ service cloud.firestore {
               && incoming().diff(existing()).affectedKeys().hasOnly(['mobileNumber', 'address', 'emergencyContact', 'updatedAt'])
             )
           );
-        allow delete: if isVerifiedUser() && isValidId(volunteerId) && docId == 'pii' && (existing().ownerUid == request.auth.uid || isAdmin());
+        allow delete: if isSignedIn() && isValidId(volunteerId) && docId == 'pii' && (existing().ownerUid == request.auth.uid || isAdmin());
       }
     }
 
@@ -347,14 +347,14 @@ service cloud.firestore {
     match /international_visitors/{visitorId} {
       allow get: if isValidId(visitorId) && isSignedIn() && (existing().ownerUid == request.auth.uid || isAdmin());
       allow list: if isSignedIn() && (resource.data.ownerUid == request.auth.uid || isAdmin());
-      allow create: if isVerifiedUser()
+      allow create: if isSignedIn()
         && isValidId(visitorId)
         && isValidInternationalVisitor(incoming())
         && incoming().ownerUid == request.auth.uid
         && incoming().status == 'Registered'
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-      allow update: if isVerifiedUser()
+      allow update: if isSignedIn()
         && isValidId(visitorId)
         && isValidInternationalVisitor(incoming())
         && incoming().ownerUid == existing().ownerUid
@@ -372,7 +372,7 @@ service cloud.firestore {
             ])
           )
         );
-      allow delete: if isVerifiedUser() && isValidId(visitorId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow delete: if isSignedIn() && isValidId(visitorId) && (existing().ownerUid == request.auth.uid || isAdmin());
     }
 
     // Public catalog collections (admin-managed)
@@ -420,7 +420,7 @@ service cloud.firestore {
     match /assistance_requests/{requestId} {
       allow get: if isValidId(requestId) && isSignedIn() && (existing().ownerUid == request.auth.uid || isAdmin());
       allow list: if isSignedIn() && (resource.data.ownerUid == request.auth.uid || isAdmin());
-      allow create: if isVerifiedUser()
+      allow create: if isSignedIn()
         && isValidId(requestId)
         && isValidAssistanceRequest(incoming())
         && incoming().ownerUid == request.auth.uid
@@ -435,7 +435,7 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
-      allow delete: if isVerifiedUser() && isValidId(requestId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow delete: if isSignedIn() && isValidId(requestId) && (existing().ownerUid == request.auth.uid || isAdmin());
     }
   }
 }

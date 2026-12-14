@@ -1,16 +1,34 @@
-import { CheckCircle2, Lock, Search, Shield, UserCheck, Users } from 'lucide-react';
-import { useMemo, useState, type FormEvent } from 'react';
+import {
+  CheckCircle2,
+  Download,
+  ExternalLink,
+  Lock,
+  Search,
+  Shield,
+  UserCheck,
+  Users,
+} from 'lucide-react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { User } from 'firebase/auth';
 import type {
   VolunteerFormInput,
   VolunteerPublicProfile,
   VolunteerStatus,
 } from '../types/kumbh';
-import { filterVolunteers, validateVolunteerForm } from '../utils/platformLogic';
-import { createVolunteerRegistration } from '../services/kumbhService';
-import { signInWithGooglePopup } from '../lib/firebase';
+import type { TranslationBundle } from '../data/translations';
+import {
+  buildRegistrationSlipText,
+  filterVolunteers,
+  validateVolunteerForm,
+} from '../utils/platformLogic';
+import {
+  createVolunteerRegistration,
+  fetchMyVolunteerRegistrations,
+} from '../services/kumbhService';
+import { ensurePilgrimSession, signInWithGoogle } from '../lib/firebase';
 
 interface VolunteerPageProps {
+  t: TranslationBundle;
   volunteers: VolunteerPublicProfile[];
   user: User | null;
   onVolunteerCreated: (newVolunteer: VolunteerPublicProfile) => void;
@@ -79,7 +97,20 @@ const INITIAL_FORM: VolunteerFormInput = {
   consentAccepted: false,
 };
 
+function downloadTextSlip(filename: string, content: string) {
+  const blob = new Blob([content], { type: 'text/plain;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
 export function VolunteerPage({
+  t,
   volunteers,
   user,
   onVolunteerCreated,
@@ -89,13 +120,25 @@ export function VolunteerPage({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
-  const [confirmedId, setConfirmedId] = useState<string | null>(null);
+  const [authError, setAuthError] = useState('');
+  const [lastSubmitted, setLastSubmitted] = useState<VolunteerPublicProfile | null>(null);
+  const [myApplications, setMyApplications] = useState<VolunteerPublicProfile[]>([]);
 
   // Directory filters
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('All');
   const [areaFilter, setAreaFilter] = useState<string>('All');
   const [langFilter, setLangFilter] = useState<string>('All');
+
+  useEffect(() => {
+    if (!user) {
+      setMyApplications([]);
+      return;
+    }
+    fetchMyVolunteerRegistrations(user.uid)
+      .then((rows) => setMyApplications(rows))
+      .catch(() => setMyApplications([]));
+  }, [user]);
 
   const filteredDirectory = useMemo(
     () =>
@@ -121,27 +164,62 @@ export function VolunteerPage({
     });
   };
 
+  const handleGoogleSignIn = async () => {
+    setAuthError('');
+    const res = await signInWithGoogle();
+    if (res.error) {
+      setAuthError(res.error);
+    }
+  };
+
+  const handleDownloadSlip = (vol: VolunteerPublicProfile) => {
+    const text = buildRegistrationSlipText({
+      title: 'Volunteer Seva Registration Confirmation',
+      registrationId: vol.registrationId,
+      lines: [
+        ['Full Name', vol.fullName],
+        ['City / State', `${vol.city}, ${vol.state}`],
+        ['Area of Interest', vol.areaOfInterest],
+        ['Assigned Department', vol.assignedDepartment],
+        ['Status', vol.status],
+        ['Preferred Dates', vol.preferredDates],
+        ['Time Slots', vol.availableSlots],
+        ['Languages', vol.languagesKnown.join(', ')],
+        ['Skills', vol.skills.join(', ')],
+      ],
+      disclaimer:
+        'Your personal contact details are protected and restricted to authorized administrators.',
+    });
+    downloadTextSlip(`ojas360-volunteer-${vol.registrationId}.txt`, text);
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setSubmitError('');
+    setAuthError('');
     const validationErrors = validateVolunteerForm(form);
     setErrors(validationErrors);
     if (Object.keys(validationErrors).length > 0) {
       return;
     }
 
-    if (!user) {
-      setSubmitError('Please sign in with Google below before submitting your volunteer application.');
-      return;
-    }
-
     setSubmitting(true);
     try {
-      const result = await createVolunteerRegistration(user.uid, form);
+      const session = user ? { user } : await ensurePilgrimSession();
+      if (!session.user) {
+        setSubmitError(
+          session.error ??
+            'Please sign in with Google above before submitting your volunteer application.',
+        );
+        return;
+      }
+
+      const activeUser = session.user;
+      const result = await createVolunteerRegistration(activeUser.uid, form);
       const newPublicProfile: VolunteerPublicProfile = {
         id: result.id,
         registrationId: result.registrationId,
-        ownerUid: user.uid,
+        ownerUid: activeUser.uid,
         fullName: form.fullName.trim(),
         city: form.city.trim(),
         state: form.state.trim(),
@@ -156,7 +234,8 @@ export function VolunteerPage({
         profilePhotoUrl: form.profilePhotoUrl?.trim() || '',
       };
       onVolunteerCreated(newPublicProfile);
-      setConfirmedId(result.registrationId);
+      setMyApplications((prev) => [newPublicProfile, ...prev]);
+      setLastSubmitted(newPublicProfile);
       setForm(INITIAL_FORM);
     } catch (err) {
       setSubmitError(
@@ -175,15 +254,13 @@ export function VolunteerPage({
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-8 border-b border-stone-200">
         <div className="space-y-2 max-w-2xl">
           <p className="text-xs font-medium text-[#D95F02]">
-            Volunteer Management System · Nashik & Trimbakeshwar
+            {t.volunteerPage.kicker}
           </p>
           <h1 className="font-display text-4xl sm:text-5xl font-semibold text-[#0B1F3A]">
-            Volunteer Seva Portal
+            {t.volunteerPage.title}
           </h1>
           <p className="text-sm text-slate-600 leading-relaxed">
-            Register to serve pilgrims during Simhastha 2027 or search the
-            verified public Volunteer Directory. Personal contact details,
-            addresses, and emergency contacts are never exposed publicly.
+            {t.volunteerPage.subtitle}
           </p>
         </div>
 
@@ -204,7 +281,7 @@ export function VolunteerPage({
             }`}
           >
             <UserCheck className="w-4 h-4" aria-hidden="true" />
-            <span>A. Registration Form</span>
+            <span>{t.volunteerPage.tabRegister}</span>
           </button>
           <button
             type="button"
@@ -218,7 +295,9 @@ export function VolunteerPage({
             }`}
           >
             <Users className="w-4 h-4" aria-hidden="true" />
-            <span>B. Volunteer Directory ({volunteers.length})</span>
+            <span>
+              {t.volunteerPage.tabDirectory} ({volunteers.length})
+            </span>
           </button>
         </div>
       </div>
@@ -226,50 +305,78 @@ export function VolunteerPage({
       {activeTab === 'register' ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           <div className="lg:col-span-8 bg-white border border-stone-200 rounded-xl p-6 sm:p-8 space-y-6">
-            {confirmedId && (
+            {lastSubmitted && (
               <div
                 role="status"
                 className="bg-emerald-50 border border-emerald-200 rounded-xl p-5 flex items-start gap-3"
               >
                 <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
-                <div className="space-y-1">
+                <div className="space-y-2 flex-1">
                   <p className="text-sm font-semibold text-emerald-900">
                     Volunteer Application Submitted Successfully
                   </p>
                   <p className="text-xs text-emerald-800">
                     Your unique Volunteer Registration ID is{' '}
-                    <span className="font-mono font-semibold">{confirmedId}</span>.
-                    Status is currently Pending administrative review.
+                    <span className="font-mono font-semibold">
+                      {lastSubmitted.registrationId}
+                    </span>
+                    . Status is currently Pending administrative review.
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('directory')}
-                    className="mt-2 inline-block text-xs font-semibold text-[#0B1F3A] underline cursor-pointer"
-                  >
-                    View in Volunteer Directory
-                  </button>
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadSlip(lastSubmitted)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-lg cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{t.volunteerPage.downloadSlip}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('directory')}
+                      className="text-xs font-semibold text-[#0B1F3A] underline cursor-pointer"
+                    >
+                      View in Volunteer Directory
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
 
             {!user && (
-              <div className="bg-[#FAF9F6] border border-stone-200 rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <p className="text-sm font-semibold text-[#0B1F3A]">
-                    Sign in required to submit application
-                  </p>
-                  <p className="text-xs text-slate-600">
-                    Authenticate with Google so your private contact details are
-                    isolated and linked securely to your account.
-                  </p>
+              <div className="bg-[#FAF9F6] border border-stone-200 rounded-xl p-5 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <p className="text-sm font-semibold text-[#0B1F3A]">
+                      Instant Registration or Optional Google Sign-In
+                    </p>
+                    <p className="text-xs text-slate-600">
+                      Submit immediately as a guest session, or sign in with Google
+                      to link your application across devices.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleGoogleSignIn()}
+                    className="px-4 py-2.5 bg-[#0B1F3A] hover:bg-[#163156] text-white text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    {t.common.signInGoogle}
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => void signInWithGooglePopup()}
-                  className="px-4 py-2.5 bg-[#0B1F3A] hover:bg-[#163156] text-white text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  Sign in with Google
-                </button>
+                {authError && (
+                  <div role="alert" className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-3 flex flex-wrap items-center justify-between gap-2">
+                    <span>{authError}</span>
+                    <a
+                      href={typeof window !== 'undefined' ? window.location.href : '#'}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 font-semibold underline"
+                    >
+                      <span>{t.navbar.openNewTab}</span>
+                      <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                    </a>
+                  </div>
+                )}
               </div>
             )}
 
@@ -285,7 +392,7 @@ export function VolunteerPage({
                     value={form.fullName}
                     onChange={(e) => setForm({ ...form, fullName: e.target.value })}
                     className="w-full px-3 py-2 text-sm border border-stone-200 rounded-lg focus:outline-none focus:border-[#0B1F3A]"
-                    placeholder="e.g. Ananya Kulkarni"
+                    placeholder="Enter full name"
                   />
                   {errors.fullName && <p className="text-xs text-red-700 mt-1">{errors.fullName}</p>}
                 </div>
@@ -512,7 +619,7 @@ export function VolunteerPage({
                     value={form.emergencyContact}
                     onChange={(e) => setForm({ ...form, emergencyContact: e.target.value })}
                     className="w-full px-3 py-2 text-sm border border-stone-200 rounded-lg focus:outline-none focus:border-[#0B1F3A]"
-                    placeholder="Rajesh Kulkarni · +91 98XXXXXXXX"
+                    placeholder="Contact name · +91 phone number"
                   />
                   {errors.emergencyContact && <p className="text-xs text-red-700 mt-1">{errors.emergencyContact}</p>}
                 </div>
@@ -527,7 +634,7 @@ export function VolunteerPage({
                     value={form.address}
                     onChange={(e) => setForm({ ...form, address: e.target.value })}
                     className="w-full px-3 py-2 text-sm border border-stone-200 rounded-lg focus:outline-none focus:border-[#0B1F3A]"
-                    placeholder="College Road, Nashik, MH"
+                    placeholder="Street, city, and state"
                   />
                   {errors.address && <p className="text-xs text-red-700 mt-1">{errors.address}</p>}
                 </div>
@@ -580,13 +687,50 @@ export function VolunteerPage({
                 disabled={submitting}
                 className="px-6 py-3 bg-[#D95F02] hover:bg-[#C25200] disabled:opacity-60 text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
               >
-                {submitting ? 'Submitting Application...' : 'Submit Volunteer Registration'}
+                {submitting
+                  ? t.volunteerPage.submittingButton
+                  : t.volunteerPage.submitButton}
               </button>
             </form>
           </div>
 
           {/* Privacy & Status Guide Sidebar */}
           <aside className="lg:col-span-4 space-y-5">
+            {myApplications.length > 0 && (
+              <div className="bg-white border border-stone-200 rounded-xl p-6 space-y-3">
+                <h2 className="text-sm font-semibold text-[#0B1F3A]">
+                  {t.volunteerPage.myRegistrations} ({myApplications.length})
+                </h2>
+                <div className="space-y-3">
+                  {myApplications.map((app) => (
+                    <div
+                      key={app.id}
+                      className="p-3.5 bg-[#FAF9F6] border border-stone-200 rounded-lg space-y-1.5 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono font-semibold text-[#D95F02]">
+                          {app.registrationId}
+                        </span>
+                        <span className="font-semibold text-[#0B1F3A]">
+                          {app.status}
+                        </span>
+                      </div>
+                      <p className="font-medium text-[#0B1F3A]">{app.fullName}</p>
+                      <p className="text-slate-600">{app.areaOfInterest}</p>
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadSlip(app)}
+                        className="inline-flex items-center gap-1 text-[#0B1F3A] font-semibold underline cursor-pointer pt-1"
+                      >
+                        <Download className="w-3 h-3" aria-hidden="true" />
+                        <span>{t.volunteerPage.downloadSlip}</span>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="bg-[#0B1F3A] text-white rounded-xl p-6 space-y-3">
               <Lock className="w-5 h-5 text-[#F4A261]" aria-hidden="true" />
               <h2 className="font-display text-2xl font-semibold">
@@ -693,7 +837,20 @@ export function VolunteerPage({
           </div>
 
           {/* Public Volunteer Directory Grid (No PII) */}
-          {filteredDirectory.length === 0 ? (
+          {volunteers.length === 0 ? (
+            <div className="bg-white border border-stone-200 rounded-xl p-10 text-center space-y-3">
+              <p className="text-sm font-medium text-slate-600">
+                {t.volunteerPage.emptyDirectory}
+              </p>
+              <button
+                type="button"
+                onClick={() => setActiveTab('register')}
+                className="px-4 py-2 bg-[#D95F02] hover:bg-[#C25200] text-white text-xs font-semibold rounded-lg cursor-pointer"
+              >
+                {t.volunteerPage.registerNowButton}
+              </button>
+            </div>
+          ) : filteredDirectory.length === 0 ? (
             <div className="bg-white border border-stone-200 rounded-xl p-10 text-center text-sm text-slate-600">
               No volunteers match the selected filters.
             </div>

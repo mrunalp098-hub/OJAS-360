@@ -1,24 +1,24 @@
 import type { NavRoute } from '../types/kumbh';
+import type { TranslationBundle } from '../data/translations';
 
 interface AboutKumbhPageProps {
+  t: TranslationBundle;
   onNavigate: (route: NavRoute) => void;
 }
 
-export function AboutKumbhPage({ onNavigate }: AboutKumbhPageProps) {
+export function AboutKumbhPage({ t, onNavigate }: AboutKumbhPageProps) {
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-12">
       <div className="pb-8 border-b border-stone-200">
         <div className="space-y-3 max-w-3xl">
           <p className="text-xs font-medium text-[#D95F02]">
-            Heritage & Sacred Geography · Nashik & Trimbakeshwar
+            {t.aboutPage.kicker}
           </p>
           <h1 className="font-display text-4xl sm:text-5xl font-semibold text-[#0B1F3A]">
-            About Simhastha Kumbh Mela Nashik
+            {t.aboutPage.title}
           </h1>
           <p className="text-base text-slate-600 leading-relaxed">
-            Held once every twelve years when Jupiter (Brihaspati) enters the
-            zodiac sign of Leo (Simha), the Nashik-Trimbakeshwar Simhastha Kumbh
-            Mela unites millions of devotees along the sacred Godavari River.
+            {t.aboutPage.subtitle}
           </p>
         </div>
       </div>
@@ -53,7 +53,7 @@ export function AboutKumbhPage({ onNavigate }: AboutKumbhPageProps) {
 
           <section className="space-y-3">
             <h2 className="font-display text-3xl font-semibold text-[#0B1F3A]">
-              03. One Platform. Every Pilgrim. Every Experience.
+              03. {t.visionTagline}
             </h2>
             <p>
               Designed for clarity, accessibility, and civic trust, this digital
@@ -86,14 +86,14 @@ export function AboutKumbhPage({ onNavigate }: AboutKumbhPageProps) {
                   onClick={() => onNavigate('handholding')}
                   className="px-4 py-2 bg-[#0B1F3A] text-white text-xs font-semibold rounded-lg cursor-pointer"
                 >
-                  Open Pilgrim Guide
+                  {t.aboutPage.pilgrimGuideButton}
                 </button>
                 <button
                   type="button"
                   onClick={() => onNavigate('important-dates')}
                   className="px-4 py-2 border border-stone-300 text-[#0B1F3A] text-xs font-semibold rounded-lg cursor-pointer"
                 >
-                  Important Dates
+                  {t.aboutPage.importantDatesButton}
                 </button>
               </div>
             </div>

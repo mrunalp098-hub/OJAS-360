@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildRegistrationSlipText,
   filterEvents,
   filterVolunteers,
   generateRegistrationId,
@@ -57,8 +58,8 @@ test('filterEvents respects published, category, location, and search', () => {
       date: '2027-08-01',
       startTime: '06:00',
       location: 'Ramkund Ghat',
-      description: 'Sample morning riverside ritual.',
-      verificationStatus: 'SAMPLE / Awaiting Official Confirmation',
+      description: 'Riverside morning ritual.',
+      verificationStatus: 'Awaiting Official Confirmation',
       published: true,
     },
     {
@@ -160,20 +161,45 @@ test('serializeToCsv neutralizes CSV formula injection', () => {
   assert.ok(csv.includes(`"'=1+1","Nashik, MH"`));
 });
 
-test('matchFaqAssistant retrieves verified FAQ or safe fallback', () => {
+test('matchFaqAssistant retrieves verified FAQ in English and Devanagari or safe fallback', () => {
   const faqs: FaqEntry[] = [
     {
       id: 'f1',
       category: 'Travel',
       question: 'How do I reach Nashik by train?',
       answer: 'Nashik Road Railway Station connects to Mumbai, Pune, and Delhi.',
-      keywords: ['train', 'railway', 'reach nashik'],
+      keywords: ['train', 'railway', 'reach nashik', 'नाशिक'],
+    },
+    {
+      id: 'f2',
+      category: 'Official Dates',
+      question: 'Are 2027 Shahi Snan dates final?',
+      answer: 'Sample placeholder awaiting Maharashtra Government notification.',
+      keywords: ['shahi snan', 'शाही स्नान', 'तिथि'],
     },
   ];
   const hit = matchFaqAssistant('Which railway station for Nashik?', faqs);
   assert.equal(hit.matched?.id, 'f1');
 
+  const hindiHit = matchFaqAssistant('क्या शाही स्नान की तिथि तय है?', faqs);
+  assert.equal(hindiHit.matched?.id, 'f2');
+
   const miss = matchFaqAssistant('quantum entanglement schedule', faqs);
   assert.equal(miss.matched, null);
   assert.ok(miss.fallbackMessage.includes('never invents'));
 });
+
+test('buildRegistrationSlipText renders readable confirmation slip', () => {
+  const slip = buildRegistrationSlipText({
+    title: 'Volunteer Seva Confirmation',
+    registrationId: 'KMN-VOL-2707-AB12',
+    lines: [
+      ['Full Name', 'Ananya Kulkarni'],
+      ['City', 'Nashik'],
+    ],
+  });
+  assert.ok(slip.includes('OJAS 360 — Simhastha Kumbh Mela Nashik 2027'));
+  assert.ok(slip.includes('Registration ID: KMN-VOL-2707-AB12'));
+  assert.ok(slip.includes('Full Name: Ananya Kulkarni'));
+});
+

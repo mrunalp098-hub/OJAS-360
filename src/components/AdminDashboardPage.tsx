@@ -1,9 +1,10 @@
 import {
-  Database,
   Download,
+  ExternalLink,
   Eye,
   LogOut,
   Plus,
+  RefreshCw,
   ShieldAlert,
   ShieldCheck,
   Trash2,
@@ -20,6 +21,7 @@ import type {
   ImportantDateType,
   InternationalVisitorRecord,
   KumbhEvent,
+  VerificationStatus,
   VisitorRegistrationStatus,
   VolunteerPrivatePii,
   VolunteerPublicProfile,
@@ -29,6 +31,7 @@ import {
   fetchAllAssistanceRequestsAdmin,
   fetchAllInternationalVisitorsAdmin,
   fetchVolunteerPrivatePii,
+  purgeLegacySeedCatalogFromFirestore,
   removeAnnouncement,
   removeEvent,
   removeImportantDate,
@@ -36,12 +39,11 @@ import {
   saveEvent,
   saveExperienceCentre,
   saveImportantDate,
-  seedInitialCatalogToFirestore,
   updateAssistanceRequestStatus,
   updateInternationalVisitorStatus,
   updateVolunteerAdminStatus,
 } from '../services/kumbhService';
-import { PRIMARY_ADMIN_EMAIL, signInWithGooglePopup, signOutUser } from '../lib/firebase';
+import { PRIMARY_ADMIN_EMAIL, signInWithGoogle, signOutUser } from '../lib/firebase';
 import { maskPassportNumber, serializeToCsv } from '../utils/platformLogic';
 
 interface AdminDashboardPageProps {
@@ -92,6 +94,7 @@ export function AdminDashboardPage({
   const [loadingAdminData, setLoadingAdminData] = useState(false);
   const [actionMsg, setActionMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [authError, setAuthError] = useState('');
 
   // Volunteer PII inspector
   const [selectedVolPii, setSelectedVolPii] = useState<{
@@ -111,10 +114,11 @@ export function AdminDashboardPage({
   const [evEnd, setEvEnd] = useState('08:00');
   const [evLoc, setEvLoc] = useState('Ramkund Ghat');
   const [evDesc, setEvDesc] = useState('');
-  const [evStatus, setEvStatus] = useState<'SAMPLE / Awaiting Official Confirmation' | 'Tentative Draft' | 'Verified'>('SAMPLE / Awaiting Official Confirmation');
+  const [evStatus, setEvStatus] = useState<VerificationStatus>('Awaiting Official Confirmation');
   const [evPublished, setEvPublished] = useState(true);
 
   // Important Date form state
+  const [editingDateId, setEditingDateId] = useState<string | null>(null);
   const [dateTitle, setDateTitle] = useState('');
   const [dateLabel, setDateLabel] = useState('');
   const [dateIso, setDateIso] = useState('2027-08-02');
@@ -122,6 +126,7 @@ export function AdminDashboardPage({
   const [dateSummary, setDateSummary] = useState('');
 
   // Announcement form state
+  const [editingAnnId, setEditingAnnId] = useState<string | null>(null);
   const [annTitle, setAnnTitle] = useState('');
   const [annBody, setAnnBody] = useState('');
   const [annSeverity, setAnnSeverity] = useState<AnnouncementSeverity>('Info');
@@ -154,11 +159,22 @@ export function AdminDashboardPage({
 
   useEffect(() => {
     if (user && isAdmin) {
+      void purgeLegacySeedCatalogFromFirestore()
+        .then(() => onRefreshAll())
+        .catch(() => {});
       void loadProtectedAdminCollections();
     }
   }, [user, isAdmin]);
 
-  if (!user) {
+  const handleAdminGoogleSignIn = async () => {
+    setAuthError('');
+    const res = await signInWithGoogle();
+    if (res.error) {
+      setAuthError(res.error);
+    }
+  };
+
+  if (!user || user.isAnonymous) {
     return (
       <div className="max-w-lg mx-auto px-4 py-16">
         <div className="bg-white border border-stone-200 rounded-xl p-8 space-y-5">
@@ -176,9 +192,26 @@ export function AdminDashboardPage({
               records, publish announcements, and export CSV reports.
             </p>
           </div>
+          {authError && (
+            <div
+              role="alert"
+              className="bg-amber-50 border border-amber-200 rounded-lg p-3.5 text-xs text-amber-950 space-y-2"
+            >
+              <p>{authError}</p>
+              <a
+                href={typeof window !== 'undefined' ? window.location.href : '#'}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 font-semibold text-[#0B1F3A] underline"
+              >
+                <span>Open OJAS 360 in New Browser Tab</span>
+                <ExternalLink className="w-3 h-3" aria-hidden="true" />
+              </a>
+            </div>
+          )}
           <button
             type="button"
-            onClick={() => void signInWithGooglePopup()}
+            onClick={() => void handleAdminGoogleSignIn()}
             className="w-full py-3 bg-[#0B1F3A] hover:bg-[#163156] text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
           >
             Sign in with Google
@@ -230,16 +263,6 @@ export function AdminDashboardPage({
     setActionMsg(msg);
   };
 
-  const handleSeedDatabase = async () => {
-    try {
-      await seedInitialCatalogToFirestore();
-      await onRefreshAll();
-      notify('Sample catalog synced to Firestore successfully.');
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Seed failed.');
-    }
-  };
-
   const handleSaveEvent = async (e: FormEvent) => {
     e.preventDefault();
     if (evTitle.trim().length < 3 || evDesc.trim().length < 10) {
@@ -278,14 +301,18 @@ export function AdminDashboardPage({
       return;
     }
     try {
-      await saveImportantDate({
-        title: dateTitle,
-        dateLabel: dateLabel || dateIso,
-        isoDate: dateIso,
-        type: dateType,
-        summary: dateSummary,
-        verificationStatus: 'Awaiting Official Confirmation',
-      });
+      await saveImportantDate(
+        {
+          title: dateTitle,
+          dateLabel: dateLabel || dateIso,
+          isoDate: dateIso,
+          type: dateType,
+          summary: dateSummary,
+          verificationStatus: 'Awaiting Official Confirmation',
+        },
+        editingDateId ?? undefined,
+      );
+      setEditingDateId(null);
       setDateTitle('');
       setDateLabel('');
       setDateSummary('');
@@ -303,18 +330,22 @@ export function AdminDashboardPage({
       return;
     }
     try {
-      await saveAnnouncement({
-        title: annTitle,
-        body: annBody,
-        severity: annSeverity,
-        published: true,
-      });
+      await saveAnnouncement(
+        {
+          title: annTitle,
+          body: annBody,
+          severity: annSeverity,
+          published: true,
+        },
+        editingAnnId ?? undefined,
+      );
+      setEditingAnnId(null);
       setAnnTitle('');
       setAnnBody('');
       await onRefreshAll();
-      notify('Announcement published.');
+      notify('Announcement saved.');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to publish announcement.');
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to save announcement.');
     }
   };
 
@@ -388,7 +419,7 @@ export function AdminDashboardPage({
         { key: 'preferredDates', header: 'Preferred Dates' },
       ],
     );
-    triggerCsvDownload('kumbh-nashik-2027-volunteers.csv', csv);
+    triggerCsvDownload('ojas360-kumbh-nashik-2027-volunteers.csv', csv);
   };
 
   const handleExportVisitorsCsv = () => {
@@ -424,7 +455,7 @@ export function AdminDashboardPage({
         { key: 'status', header: 'Desk Status' },
       ],
     );
-    triggerCsvDownload('kumbh-nashik-2027-international-visitors.csv', csv);
+    triggerCsvDownload('ojas360-kumbh-nashik-2027-international-visitors.csv', csv);
   };
 
   return (
@@ -443,11 +474,15 @@ export function AdminDashboardPage({
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
-            onClick={() => void handleSeedDatabase()}
+            onClick={async () => {
+              await onRefreshAll();
+              await loadProtectedAdminCollections();
+              notify('Refreshed live catalog & registrations.');
+            }}
             className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-stone-300 hover:border-[#0B1F3A] text-[#0B1F3A] text-xs font-semibold rounded-lg cursor-pointer"
           >
-            <Database className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Sync Sample Catalog to Firestore</span>
+            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Refresh Data</span>
           </button>
           <button
             type="button"
@@ -576,11 +611,20 @@ export function AdminDashboardPage({
                         aria-label={`Update status for ${req.requestId}`}
                         value={req.status}
                         onChange={async (e) => {
-                          await updateAssistanceRequestStatus(
-                            req.id,
-                            e.target.value as 'Open' | 'In Progress' | 'Resolved',
-                          );
-                          await loadProtectedAdminCollections();
+                          try {
+                            await updateAssistanceRequestStatus(
+                              req.id,
+                              e.target.value as 'Open' | 'In Progress' | 'Resolved',
+                            );
+                            await loadProtectedAdminCollections();
+                            notify(`Updated request ${req.requestId}.`);
+                          } catch (err) {
+                            setErrorMsg(
+                              err instanceof Error
+                                ? err.message
+                                : 'Failed to update assistance request.',
+                            );
+                          }
                         }}
                         className="px-2 py-1 border border-stone-200 rounded bg-white text-xs"
                       >
@@ -658,18 +702,11 @@ export function AdminDashboardPage({
             />
             <select
               value={evStatus}
-              onChange={(e) =>
-                setEvStatus(
-                  e.target.value as
-                    | 'SAMPLE / Awaiting Official Confirmation'
-                    | 'Tentative Draft'
-                    | 'Verified',
-                )
-              }
+              onChange={(e) => setEvStatus(e.target.value as VerificationStatus)}
               className="w-full px-3 py-2 text-sm border border-stone-200 rounded-lg bg-white"
             >
-              <option value="SAMPLE / Awaiting Official Confirmation">
-                SAMPLE / Awaiting Official Confirmation
+              <option value="Awaiting Official Confirmation">
+                Awaiting Official Confirmation
               </option>
               <option value="Tentative Draft">Tentative Draft</option>
               <option value="Verified">Verified</option>
@@ -714,7 +751,11 @@ export function AdminDashboardPage({
           </form>
 
           <div className="lg:col-span-7 space-y-3">
-            {events.map((ev) => (
+            {events.length === 0 ? (
+              <div className="bg-white border border-stone-200 rounded-xl p-8 text-sm text-slate-600">
+                No events saved yet. Use the form on the left to add and publish official events.
+              </div>
+            ) : events.map((ev) => (
               <div
                 key={ev.id}
                 className="bg-white border border-stone-200 rounded-xl p-4 flex items-start justify-between gap-4"
@@ -751,9 +792,15 @@ export function AdminDashboardPage({
                     type="button"
                     aria-label={`Delete ${ev.title}`}
                     onClick={async () => {
-                      await removeEvent(ev.id);
-                      await onRefreshAll();
-                      notify('Event deleted.');
+                      try {
+                        await removeEvent(ev.id);
+                        await onRefreshAll();
+                        notify('Event deleted.');
+                      } catch (err) {
+                        setErrorMsg(
+                          err instanceof Error ? err.message : 'Failed to delete event.',
+                        );
+                      }
                     }}
                     className="p-1.5 text-red-700 hover:bg-red-50 rounded cursor-pointer"
                   >
@@ -773,7 +820,7 @@ export function AdminDashboardPage({
             className="lg:col-span-5 bg-white border border-stone-200 rounded-xl p-6 space-y-4"
           >
             <h2 className="font-display text-2xl font-semibold text-[#0B1F3A]">
-              Add Important Date
+              {editingDateId ? 'Edit Important Date' : 'Add Important Date'}
             </h2>
             <input
               type="text"
@@ -784,7 +831,7 @@ export function AdminDashboardPage({
             />
             <input
               type="text"
-              placeholder="Display Label (e.g. August 2027 (Sample))"
+              placeholder="Display Label (e.g. August 2027)"
               value={dateLabel}
               onChange={(e) => setDateLabel(e.target.value)}
               className="w-full px-3 py-2 text-sm border border-stone-200 rounded-lg"
@@ -816,16 +863,36 @@ export function AdminDashboardPage({
               onChange={(e) => setDateSummary(e.target.value)}
               className="w-full px-3 py-2 text-sm border border-stone-200 rounded-lg"
             />
-            <button
-              type="submit"
-              className="px-4 py-2.5 bg-[#D95F02] text-white text-xs font-semibold rounded-lg cursor-pointer"
-            >
-              Add Important Date
-            </button>
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                className="px-4 py-2.5 bg-[#D95F02] text-white text-xs font-semibold rounded-lg cursor-pointer"
+              >
+                {editingDateId ? 'Update Important Date' : 'Add Important Date'}
+              </button>
+              {editingDateId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingDateId(null);
+                    setDateTitle('');
+                    setDateLabel('');
+                    setDateSummary('');
+                  }}
+                  className="px-4 py-2.5 border border-stone-200 text-xs font-semibold rounded-lg cursor-pointer"
+                >
+                  Cancel
+                </button>
+              )}
+            </div>
           </form>
 
           <div className="lg:col-span-7 space-y-3">
-            {importantDates.map((d) => (
+            {importantDates.length === 0 ? (
+              <div className="bg-white border border-stone-200 rounded-xl p-8 text-sm text-slate-600">
+                No important dates saved yet. Use the form on the left to publish milestone dates.
+              </div>
+            ) : importantDates.map((d) => (
               <div
                 key={d.id}
                 className="bg-white border border-stone-200 rounded-xl p-4 flex items-start justify-between gap-4"
@@ -839,18 +906,42 @@ export function AdminDashboardPage({
                   </h3>
                   <p className="text-xs text-slate-600 mt-1">{d.summary}</p>
                 </div>
-                <button
-                  type="button"
-                  aria-label={`Delete ${d.title}`}
-                  onClick={async () => {
-                    await removeImportantDate(d.id);
-                    await onRefreshAll();
-                    notify('Important date removed.');
-                  }}
-                  className="p-1.5 text-red-700 hover:bg-red-50 rounded cursor-pointer"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingDateId(d.id);
+                      setDateTitle(d.title);
+                      setDateLabel(d.dateLabel);
+                      setDateIso(d.isoDate);
+                      setDateType(d.type);
+                      setDateSummary(d.summary);
+                    }}
+                    className="px-2.5 py-1.5 border border-stone-200 text-xs font-medium rounded hover:border-[#0B1F3A] cursor-pointer"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Delete ${d.title}`}
+                    onClick={async () => {
+                      try {
+                        await removeImportantDate(d.id);
+                        await onRefreshAll();
+                        notify('Important date removed.');
+                      } catch (err) {
+                        setErrorMsg(
+                          err instanceof Error
+                            ? err.message
+                            : 'Failed to remove important date.',
+                        );
+                      }
+                    }}
+                    className="p-1.5 text-red-700 hover:bg-red-50 rounded cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -898,14 +989,18 @@ export function AdminDashboardPage({
                 </div>
               ) : (
                 <p className="text-xs text-slate-500">
-                  Demo seed entry (no separate PII subcollection stored).
+                  No separate PII subcollection record stored for this entry.
                 </p>
               )}
             </div>
           )}
 
           <div className="space-y-3">
-            {volunteers.map((vol) => {
+            {volunteers.length === 0 ? (
+              <div className="bg-white border border-stone-200 rounded-xl p-8 text-sm text-slate-600">
+                No volunteer applications submitted yet.
+              </div>
+            ) : volunteers.map((vol) => {
               const current = volEdits[vol.id] ?? {
                 status: vol.status,
                 department: vol.assignedDepartment,
@@ -1039,12 +1134,20 @@ export function AdminDashboardPage({
                     aria-label={`Desk status for ${vis.fullNamePassport}`}
                     value={vis.status}
                     onChange={async (e) => {
-                      await updateInternationalVisitorStatus(
-                        vis.id,
-                        e.target.value as VisitorRegistrationStatus,
-                      );
-                      await loadProtectedAdminCollections();
-                      notify(`Updated visitor status for ${vis.fullNamePassport}.`);
+                      try {
+                        await updateInternationalVisitorStatus(
+                          vis.id,
+                          e.target.value as VisitorRegistrationStatus,
+                        );
+                        await loadProtectedAdminCollections();
+                        notify(`Updated visitor status for ${vis.fullNamePassport}.`);
+                      } catch (err) {
+                        setErrorMsg(
+                          err instanceof Error
+                            ? err.message
+                            : 'Failed to update visitor status.',
+                        );
+                      }
                     }}
                     className="px-3 py-2 text-xs border border-stone-200 rounded-lg bg-white self-start"
                   >
@@ -1066,7 +1169,7 @@ export function AdminDashboardPage({
             className="lg:col-span-5 bg-white border border-stone-200 rounded-xl p-6 space-y-4"
           >
             <h2 className="font-display text-2xl font-semibold text-[#0B1F3A]">
-              Publish Announcement
+              {editingAnnId ? 'Edit Announcement' : 'Publish Announcement'}
             </h2>
             <input
               type="text"
@@ -1091,16 +1194,35 @@ export function AdminDashboardPage({
               onChange={(e) => setAnnBody(e.target.value)}
               className="w-full px-3 py-2 text-sm border border-stone-200 rounded-lg"
             />
-            <button
-              type="submit"
-              className="px-4 py-2.5 bg-[#D95F02] text-white text-xs font-semibold rounded-lg cursor-pointer"
-            >
-              Publish Announcement
-            </button>
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                className="px-4 py-2.5 bg-[#D95F02] text-white text-xs font-semibold rounded-lg cursor-pointer"
+              >
+                {editingAnnId ? 'Update Announcement' : 'Publish Announcement'}
+              </button>
+              {editingAnnId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingAnnId(null);
+                    setAnnTitle('');
+                    setAnnBody('');
+                  }}
+                  className="px-4 py-2.5 border border-stone-200 text-xs font-semibold rounded-lg cursor-pointer"
+                >
+                  Cancel
+                </button>
+              )}
+            </div>
           </form>
 
           <div className="lg:col-span-7 space-y-3">
-            {announcements.map((a) => (
+            {announcements.length === 0 ? (
+              <div className="bg-white border border-stone-200 rounded-xl p-8 text-sm text-slate-600">
+                No public bulletins published yet.
+              </div>
+            ) : announcements.map((a) => (
               <div
                 key={a.id}
                 className="bg-white border border-stone-200 rounded-xl p-4 flex items-start justify-between gap-4"
@@ -1114,18 +1236,40 @@ export function AdminDashboardPage({
                   </h3>
                   <p className="text-xs text-slate-600 mt-1">{a.body}</p>
                 </div>
-                <button
-                  type="button"
-                  aria-label={`Delete ${a.title}`}
-                  onClick={async () => {
-                    await removeAnnouncement(a.id);
-                    await onRefreshAll();
-                    notify('Announcement removed.');
-                  }}
-                  className="p-1.5 text-red-700 hover:bg-red-50 rounded cursor-pointer"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingAnnId(a.id);
+                      setAnnTitle(a.title);
+                      setAnnBody(a.body);
+                      setAnnSeverity(a.severity);
+                    }}
+                    className="px-2.5 py-1.5 border border-stone-200 text-xs font-medium rounded hover:border-[#0B1F3A] cursor-pointer"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Delete ${a.title}`}
+                    onClick={async () => {
+                      try {
+                        await removeAnnouncement(a.id);
+                        await onRefreshAll();
+                        notify('Announcement removed.');
+                      } catch (err) {
+                        setErrorMsg(
+                          err instanceof Error
+                            ? err.message
+                            : 'Failed to remove announcement.',
+                        );
+                      }
+                    }}
+                    className="p-1.5 text-red-700 hover:bg-red-50 rounded cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             ))}
           </div>

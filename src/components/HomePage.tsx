@@ -10,7 +10,7 @@ import {
   MapPin,
   Users,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type {
   AnnouncementItem,
   ExperienceCentreData,
@@ -19,7 +19,6 @@ import type {
   NavRoute,
 } from '../types/kumbh';
 import type { TranslationBundle } from '../data/translations';
-import { KUMBH_TARGET_SAMPLE_ISO } from '../data/kumbhSeedData';
 import { getCountdownParts } from '../utils/platformLogic';
 
 interface HomePageProps {
@@ -41,68 +40,75 @@ export function HomePage({
   onNavigate,
   onSelectEvent,
 }: HomePageProps) {
+  const publishedEvents = events.filter((e) => e.published);
+
+  const countdownTargetIso = useMemo(() => {
+    const nowMs = Date.now();
+    const candidates: number[] = [];
+
+    for (const d of importantDates) {
+      if (d.isoDate) {
+        const ms = new Date(`${d.isoDate}T05:30:00+05:30`).getTime();
+        if (!Number.isNaN(ms) && ms > nowMs) {
+          candidates.push(ms);
+        }
+      }
+    }
+    for (const ev of publishedEvents) {
+      if (ev.date) {
+        const timePart = /^\d{2}:\d{2}$/.test(ev.startTime) ? ev.startTime : '05:30';
+        const ms = new Date(`${ev.date}T${timePart}:00+05:30`).getTime();
+        if (!Number.isNaN(ms) && ms > nowMs) {
+          candidates.push(ms);
+        }
+      }
+    }
+
+    if (candidates.length === 0) return null;
+    candidates.sort((a, b) => a - b);
+    return new Date(candidates[0]).toISOString();
+  }, [importantDates, publishedEvents]);
+
   const [countdown, setCountdown] = useState(() =>
-    getCountdownParts(KUMBH_TARGET_SAMPLE_ISO),
+    countdownTargetIso ? getCountdownParts(countdownTargetIso) : null,
   );
 
   useEffect(() => {
+    if (!countdownTargetIso) {
+      setCountdown(null);
+      return;
+    }
+    setCountdown(getCountdownParts(countdownTargetIso));
     const timer = window.setInterval(() => {
-      setCountdown(getCountdownParts(KUMBH_TARGET_SAMPLE_ISO));
+      setCountdown(getCountdownParts(countdownTargetIso));
     }, 1000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [countdownTargetIso]);
 
-  const publishedEvents = events.filter((e) => e.published);
-  const todaysEvents = publishedEvents.filter((e) => e.isTodayDemo).slice(0, 3);
-  const displayToday =
-    todaysEvents.length > 0 ? todaysEvents : publishedEvents.slice(0, 3);
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const todaysEvents = publishedEvents
+    .filter((e) => e.date === todayIso)
+    .slice(0, 3);
+  const displayToday = todaysEvents;
   const upcomingEvents = publishedEvents.slice(0, 4);
   const publishedAnnouncements = announcements.filter((a) => a.published).slice(0, 3);
   const featuredDates = importantDates.slice(0, 4);
 
-  const services: {
-    route: NavRoute;
-    title: string;
-    desc: string;
-    icon: typeof Calendar;
-  }[] = [
-    {
-      route: 'schedule',
-      title: 'Timetable & Snan Calendar',
-      desc: 'Browse sample rituals, cultural programs, and ghat-wise schedules.',
-      icon: Calendar,
-    },
-    {
-      route: 'important-dates',
-      title: 'Important Bathing Dates',
-      desc: 'Review milestone observances, deadlines, and official notices.',
-      icon: Clock,
-    },
-    {
-      route: 'volunteer',
-      title: 'Volunteer Seva Portal',
-      desc: 'Apply for pilgrim assistance duties or browse the verified directory.',
-      icon: Users,
-    },
-    {
-      route: 'international-visitors',
-      title: 'International Visitor Desk',
-      desc: 'Submit travel dates and language needs for local orientation.',
-      icon: Globe2,
-    },
-    {
-      route: 'handholding',
-      title: 'Pilgrim Handholding',
-      desc: 'How to reach Nashik, medical camps, senior care, and verified FAQs.',
-      icon: HeartHandshake,
-    },
-    {
-      route: 'experience-centre',
-      title: 'Kumbh Experience Centre',
-      desc: 'Explore planned heritage exhibitions, facilities, and visitor rules.',
-      icon: Landmark,
-    },
+  const serviceRoutes: { route: NavRoute; icon: typeof Calendar }[] = [
+    { route: 'schedule', icon: Calendar },
+    { route: 'important-dates', icon: Clock },
+    { route: 'volunteer', icon: Users },
+    { route: 'international-visitors', icon: Globe2 },
+    { route: 'handholding', icon: HeartHandshake },
+    { route: 'experience-centre', icon: Landmark },
   ];
+
+  const services = serviceRoutes.map((item, idx) => ({
+    route: item.route,
+    icon: item.icon,
+    title: t.home.services[idx]?.title ?? '',
+    desc: t.home.services[idx]?.desc ?? '',
+  }));
 
   return (
     <div className="space-y-16 sm:space-y-20">
@@ -174,26 +180,26 @@ export function HomePage({
                   {t.hero.countdownLabel}
                 </p>
                 <p className="text-xs text-white/70 max-w-xl">
-                  {t.hero.countdownDisclaimer}
+                  {countdown ? t.hero.countdownDisclaimer : t.hero.countdownPending}
                 </p>
               </div>
 
               <div
                 className="grid grid-cols-4 gap-3 sm:gap-5 shrink-0"
-                aria-label="Countdown timer to Simhastha 2027 sample date"
+                aria-label="Countdown timer to Simhastha 2027"
               >
                 {[
-                  { value: countdown.days, label: t.hero.days },
-                  { value: countdown.hours, label: t.hero.hours },
-                  { value: countdown.minutes, label: t.hero.minutes },
-                  { value: countdown.seconds, label: t.hero.seconds },
+                  { value: countdown ? String(countdown.days).padStart(2, '0') : '--', label: t.hero.days },
+                  { value: countdown ? String(countdown.hours).padStart(2, '0') : '--', label: t.hero.hours },
+                  { value: countdown ? String(countdown.minutes).padStart(2, '0') : '--', label: t.hero.minutes },
+                  { value: countdown ? String(countdown.seconds).padStart(2, '0') : '--', label: t.hero.seconds },
                 ].map((unit) => (
                   <div
                     key={unit.label}
                     className="bg-white/10 border border-white/15 rounded-lg px-3 sm:px-5 py-3 text-center min-w-[72px]"
                   >
                     <div className="font-mono text-xl sm:text-2xl font-semibold text-white tabular-nums">
-                      {String(unit.value).padStart(2, '0')}
+                      {unit.value}
                     </div>
                     <div className="text-[11px] text-white/75 mt-0.5">
                       {unit.label}
@@ -208,7 +214,7 @@ export function HomePage({
 
       {/* 2. Important Announcements & Emergency Updates */}
       <section className="max-w-[1280px] mx-auto px-4 sm:px-6">
-        <div className="flex items-center justify-between gap-4 mb-6">
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
           <div className="flex items-center gap-2.5">
             <Megaphone className="w-5 h-5 text-[#D95F02]" aria-hidden="true" />
             <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#0B1F3A]">
@@ -216,42 +222,48 @@ export function HomePage({
             </h2>
           </div>
           <span className="text-xs text-slate-500">
-            Emergency Helpline: 112 · Ambulance: 108
+            {t.home.emergencyBanner}
           </span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          {publishedAnnouncements.map((item) => (
-            <article
-              key={item.id}
-              className="bg-white border border-stone-200 rounded-xl p-6 flex flex-col justify-between"
-            >
-              <div>
-                <div className="text-xs font-medium text-slate-500 mb-2 flex items-center gap-2">
-                  <span
-                    className={
-                      item.severity === 'Urgent'
-                        ? 'text-[#B91C1C] font-semibold'
-                        : item.severity === 'Advisory'
-                          ? 'text-[#B45309] font-semibold'
-                          : 'text-[#0B1F3A] font-semibold'
-                    }
-                  >
-                    {item.severity}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span>Official Portal Bulletin</span>
+        {publishedAnnouncements.length === 0 ? (
+          <div className="bg-white border border-stone-200 rounded-xl p-6 text-sm text-slate-600">
+            {t.home.noAnnouncements}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {publishedAnnouncements.map((item) => (
+              <article
+                key={item.id}
+                className="bg-white border border-stone-200 rounded-xl p-6 flex flex-col justify-between"
+              >
+                <div>
+                  <div className="text-xs font-medium text-slate-500 mb-2 flex items-center gap-2">
+                    <span
+                      className={
+                        item.severity === 'Urgent'
+                          ? 'text-[#B91C1C] font-semibold'
+                          : item.severity === 'Advisory'
+                            ? 'text-[#B45309] font-semibold'
+                            : 'text-[#0B1F3A] font-semibold'
+                      }
+                    >
+                      {item.severity}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>{t.home.bulletinSource}</span>
+                  </div>
+                  <h3 className="text-base font-semibold text-[#0B1F3A] mb-2">
+                    {item.title}
+                  </h3>
+                  <p className="text-sm text-slate-600 leading-relaxed">
+                    {item.body}
+                  </p>
                 </div>
-                <h3 className="text-base font-semibold text-[#0B1F3A] mb-2">
-                  {item.title}
-                </h3>
-                <p className="text-sm text-slate-600 leading-relaxed">
-                  {item.body}
-                </p>
-              </div>
-            </article>
-          ))}
-        </div>
+              </article>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* 3. Quick-Access Service Ecosystem */}
@@ -259,15 +271,14 @@ export function HomePage({
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
             <p className="text-xs font-medium text-[#D95F02] mb-1">
-              Centralized Pilgrim Ecosystem
+              {t.home.ecosystemLabel}
             </p>
             <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#0B1F3A]">
               {t.home.quickServicesTitle}
             </h2>
           </div>
           <p className="text-sm text-slate-600 max-w-md">
-            Navigate core services designed for seamless movement across Nashik
-            ghats, transit hubs, and registration desks.
+            {t.home.servicesSubtitle}
           </p>
         </div>
 
@@ -299,7 +310,7 @@ export function HomePage({
                   </p>
                 </div>
                 <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#D95F02]">
-                  Open module
+                  {t.home.openModule}
                   <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                 </span>
               </button>
@@ -308,7 +319,7 @@ export function HomePage({
         </div>
       </section>
 
-      {/* 4. Today's Sample Schedule & Upcoming Events */}
+      {/* 4. Today's Schedule & Upcoming Events */}
       <section className="bg-white border-y border-stone-200 py-14">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
@@ -316,32 +327,46 @@ export function HomePage({
             <div className="lg:col-span-5 space-y-5">
               <div>
                 <p className="text-xs font-medium text-[#D95F02] mb-1">
-                  {t.common.sampleNotice}
+                  {t.common.officialNotice}
                 </p>
                 <h2 className="font-display text-3xl font-semibold text-[#0B1F3A]">
                   {t.home.todayScheduleTitle}
                 </h2>
               </div>
 
-              <div className="divide-y divide-stone-200 border border-stone-200 rounded-xl bg-[#FAF9F6]">
-                {displayToday.map((ev) => (
-                  <div key={ev.id} className="p-5 space-y-1.5">
-                    <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
-                      <span className="font-mono tabular-nums text-[#0B1F3A] font-medium">
-                        {ev.startTime}
-                        {ev.endTime ? ` – ${ev.endTime}` : ''}
-                      </span>
-                      <span>{ev.location}</span>
-                    </div>
-                    <h3 className="text-base font-semibold text-[#0B1F3A]">
-                      {ev.title}
-                    </h3>
-                    <p className="text-xs text-slate-600 line-clamp-2">
-                      {ev.description}
-                    </p>
-                  </div>
-                ))}
-              </div>
+              {displayToday.length === 0 ? (
+                <div className="border border-stone-200 rounded-xl bg-[#FAF9F6] p-6 text-sm text-slate-600">
+                  {t.home.noTodaySchedule}
+                </div>
+              ) : (
+                <div className="divide-y divide-stone-200 border border-stone-200 rounded-xl bg-[#FAF9F6] overflow-hidden">
+                  {displayToday.map((ev) => (
+                    <button
+                      key={ev.id}
+                      type="button"
+                      onClick={() => {
+                        onSelectEvent(ev);
+                        onNavigate('schedule');
+                      }}
+                      className="w-full text-left p-5 space-y-1.5 hover:bg-stone-100/80 transition-colors cursor-pointer block"
+                    >
+                      <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
+                        <span className="font-mono tabular-nums text-[#0B1F3A] font-medium">
+                          {ev.startTime}
+                          {ev.endTime ? ` – ${ev.endTime}` : ''}
+                        </span>
+                        <span>{ev.location}</span>
+                      </div>
+                      <h3 className="text-base font-semibold text-[#0B1F3A]">
+                        {ev.title}
+                      </h3>
+                      <p className="text-xs text-slate-600 line-clamp-2">
+                        {ev.description}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              )}
 
               <button
                 type="button"
@@ -358,7 +383,7 @@ export function HomePage({
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                 <div>
                   <p className="text-xs font-medium text-slate-500 mb-1">
-                    Ceremonies · Snan · Cultural Programs
+                    {t.home.upcomingKicker}
                   </p>
                   <h2 className="font-display text-3xl font-semibold text-[#0B1F3A]">
                     {t.home.upcomingEventsTitle}
@@ -373,51 +398,65 @@ export function HomePage({
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {upcomingEvents.map((ev) => (
-                  <button
-                    key={ev.id}
-                    type="button"
-                    onClick={() => {
-                      onSelectEvent(ev);
-                      onNavigate('schedule');
-                    }}
-                    className="text-left bg-[#FAF9F6] hover:bg-stone-100/80 border border-stone-200 rounded-xl p-5 transition-colors cursor-pointer"
-                  >
-                    <div className="text-xs text-slate-500 mb-2 flex items-center gap-1.5">
-                      <span>{ev.category}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-mono tabular-nums">{ev.date}</span>
-                    </div>
-                    <h3 className="text-base font-semibold text-[#0B1F3A] mb-1.5">
-                      {ev.title}
-                    </h3>
-                    <p className="text-xs text-slate-600 flex items-center gap-1.5">
-                      <MapPin className="w-3.5 h-3.5 text-[#D95F02] shrink-0" aria-hidden="true" />
-                      <span className="truncate">{ev.location}</span>
-                    </p>
-                  </button>
-                ))}
-              </div>
+              {upcomingEvents.length === 0 ? (
+                <div className="bg-[#FAF9F6] border border-stone-200 rounded-xl p-6 text-sm text-slate-600">
+                  {t.home.noUpcomingEvents}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {upcomingEvents.map((ev) => (
+                    <button
+                      key={ev.id}
+                      type="button"
+                      onClick={() => {
+                        onSelectEvent(ev);
+                        onNavigate('schedule');
+                      }}
+                      className="text-left bg-[#FAF9F6] hover:bg-stone-100/80 border border-stone-200 rounded-xl p-5 transition-colors cursor-pointer"
+                    >
+                      <div className="text-xs text-slate-500 mb-2 flex items-center gap-1.5">
+                        <span>{ev.category}</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono tabular-nums">{ev.date}</span>
+                      </div>
+                      <h3 className="text-base font-semibold text-[#0B1F3A] mb-1.5">
+                        {ev.title}
+                      </h3>
+                      <p className="text-xs text-slate-600 flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 text-[#D95F02] shrink-0" aria-hidden="true" />
+                        <span className="truncate">{ev.location}</span>
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {/* Quick Important Dates Row */}
               <div className="pt-2 border-t border-stone-200">
                 <p className="text-xs font-semibold text-slate-500 mb-3">
-                  Key Milestone Dates ({t.common.sampleNotice})
+                  {t.home.keyMilestonesTitle}
                 </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {featuredDates.map((d) => (
-                    <div
-                      key={d.id}
-                      className="flex items-start justify-between gap-3 py-2 border-b border-stone-100 text-xs"
-                    >
-                      <span className="font-medium text-[#0B1F3A]">{d.title}</span>
-                      <span className="font-mono tabular-nums text-[#D95F02] shrink-0">
-                        {d.dateLabel}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+                {featuredDates.length === 0 ? (
+                  <p className="text-xs text-slate-600 py-1">
+                    {t.home.noKeyDates}
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {featuredDates.map((d) => (
+                      <button
+                        key={d.id}
+                        type="button"
+                        onClick={() => onNavigate('important-dates')}
+                        className="text-left flex items-start justify-between gap-3 py-2 px-2 rounded hover:bg-stone-50 border-b border-stone-100 text-xs cursor-pointer"
+                      >
+                        <span className="font-medium text-[#0B1F3A]">{d.title}</span>
+                        <span className="font-mono tabular-nums text-[#D95F02] shrink-0">
+                          {d.dateLabel}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -440,7 +479,7 @@ export function HomePage({
             <div className="p-7 flex-1 flex flex-col justify-between space-y-5">
               <div>
                 <p className="text-xs font-medium text-[#D95F02] mb-1">
-                  Civic & Seva Participation
+                  {t.home.civicSevaLabel}
                 </p>
                 <h3 className="font-display text-2xl sm:text-3xl font-semibold text-[#0B1F3A] mb-2">
                   {t.home.volunteerCtaTitle}
@@ -474,7 +513,7 @@ export function HomePage({
             <div className="p-7 flex-1 flex flex-col justify-between space-y-5">
               <div>
                 <p className="text-xs font-medium text-[#F4A261] mb-1">
-                  Global Pilgrim Assistance
+                  {t.home.globalPilgrimLabel}
                 </p>
                 <h3 className="font-display text-2xl sm:text-3xl font-semibold text-white mb-2">
                   {t.home.intlCtaTitle}
@@ -483,8 +522,7 @@ export function HomePage({
                   {t.home.intlCtaBody}
                 </p>
                 <p className="text-xs text-white/60 mt-3">
-                  Informational registration only — not a visa application or
-                  accommodation guarantee.
+                  {t.home.intlLegalShort}
                 </p>
               </div>
               <div>
@@ -517,7 +555,7 @@ export function HomePage({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-stone-200 text-xs">
               <div>
                 <span className="font-semibold text-[#0B1F3A] block mb-1">
-                  Proposed Location
+                  {t.home.proposedLocation}
                 </span>
                 <span className="text-slate-600">
                   {experienceCentre.locationAddress}
@@ -525,7 +563,7 @@ export function HomePage({
               </div>
               <div>
                 <span className="font-semibold text-[#0B1F3A] block mb-1">
-                  Opening Hours
+                  {t.home.openingHours}
                 </span>
                 <span className="text-slate-600">
                   {experienceCentre.openingHours}

@@ -6,11 +6,13 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { EventCategory, KumbhEvent } from '../types/kumbh';
+import type { TranslationBundle } from '../data/translations';
 import { filterEvents } from '../utils/platformLogic';
 
 interface SchedulePageProps {
+  t: TranslationBundle;
   events: KumbhEvent[];
   selectedEvent: KumbhEvent | null;
   onSelectEvent: (ev: KumbhEvent | null) => void;
@@ -32,6 +34,7 @@ const MONTHS = [
 ];
 
 export function SchedulePage({
+  t,
   events,
   selectedEvent,
   onSelectEvent,
@@ -42,6 +45,17 @@ export function SchedulePage({
   const [location, setLocation] = useState<string>('All');
   const [dateFilter, setDateFilter] = useState<string>('');
   const [calendarMonthIdx, setCalendarMonthIdx] = useState(0);
+
+  useEffect(() => {
+    if (!selectedEvent) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onSelectEvent(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedEvent, onSelectEvent]);
 
   const locations = useMemo(() => {
     const set = new Set<string>();
@@ -94,20 +108,17 @@ export function SchedulePage({
 
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-8">
-      {/* Header & Sample Verification Notice */}
+      {/* Header & Verification Notice */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-8 border-b border-stone-200">
         <div className="space-y-2 max-w-2xl">
           <p className="text-xs font-medium text-[#D95F02]">
-            Sample Timetable · Awaiting Official Confirmation
+            {t.schedulePage.kicker}
           </p>
           <h1 className="font-display text-4xl sm:text-5xl font-semibold text-[#0B1F3A]">
-            Kumbh Mela Schedule & Timetable
+            {t.schedulePage.title}
           </h1>
           <p className="text-sm text-slate-600 leading-relaxed">
-            Explore ceremonies, Shahi Snan / Amrit Snan placeholders, cultural
-            programs, and civic briefings. All 2027 dates and timings below are
-            clearly marked sample entries until official authorities publish
-            verified schedules.
+            {t.schedulePage.subtitle}
           </p>
         </div>
 
@@ -127,7 +138,7 @@ export function SchedulePage({
             }`}
           >
             <List className="w-4 h-4" aria-hidden="true" />
-            <span>List View</span>
+            <span>{t.schedulePage.listView}</span>
           </button>
           <button
             type="button"
@@ -139,7 +150,7 @@ export function SchedulePage({
             }`}
           >
             <CalendarIcon className="w-4 h-4" aria-hidden="true" />
-            <span>Calendar View</span>
+            <span>{t.schedulePage.calendarView}</span>
           </button>
         </div>
       </div>
@@ -152,7 +163,7 @@ export function SchedulePage({
               htmlFor="schedule-search"
               className="block text-xs font-medium text-slate-600 mb-1.5"
             >
-              Search Events
+              {t.schedulePage.searchLabel}
             </label>
             <div className="relative">
               <Search
@@ -175,7 +186,7 @@ export function SchedulePage({
               htmlFor="schedule-category"
               className="block text-xs font-medium text-slate-600 mb-1.5"
             >
-              Category
+              {t.schedulePage.categoryLabel}
             </label>
             <select
               id="schedule-category"
@@ -196,7 +207,7 @@ export function SchedulePage({
               htmlFor="schedule-location"
               className="block text-xs font-medium text-slate-600 mb-1.5"
             >
-              Location / Ghat
+              {t.schedulePage.locationLabel}
             </label>
             <select
               id="schedule-location"
@@ -217,7 +228,7 @@ export function SchedulePage({
               htmlFor="schedule-date"
               className="block text-xs font-medium text-slate-600 mb-1.5"
             >
-              Date
+              {t.schedulePage.dateLabel}
             </label>
             <input
               id="schedule-date"
@@ -232,14 +243,14 @@ export function SchedulePage({
         {(search || category !== 'All' || location !== 'All' || dateFilter) && (
           <div className="flex items-center justify-between pt-2 border-t border-stone-100 text-xs">
             <span className="text-slate-600 tabular-nums">
-              Showing {filtered.length} matching events
+              {filtered.length} events
             </span>
             <button
               type="button"
               onClick={clearFilters}
               className="text-[#D95F02] font-semibold hover:underline cursor-pointer"
             >
-              Reset all filters
+              {t.common.resetFilters}
             </button>
           </div>
         )}
@@ -247,20 +258,29 @@ export function SchedulePage({
 
       {/* Main View */}
       {viewMode === 'list' ? (
-        filtered.length === 0 ? (
+        events.filter((e) => e.published).length === 0 ? (
+          <div className="bg-white border border-stone-200 rounded-xl p-12 text-center space-y-2">
+            <p className="text-base font-semibold text-[#0B1F3A]">
+              {t.schedulePage.noEventsPublishedTitle}
+            </p>
+            <p className="text-sm text-slate-600 max-w-xl mx-auto">
+              {t.schedulePage.noEventsPublishedBody}
+            </p>
+          </div>
+        ) : filtered.length === 0 ? (
           <div className="bg-white border border-stone-200 rounded-xl p-12 text-center space-y-3">
             <p className="text-base font-semibold text-[#0B1F3A]">
-              No scheduled events match your filters
+              {t.schedulePage.emptyTitle}
             </p>
             <p className="text-sm text-slate-600">
-              Try clearing the date or category filter to view all sample programs.
+              {t.schedulePage.emptyBody}
             </p>
             <button
               type="button"
               onClick={clearFilters}
               className="px-4 py-2 bg-[#0B1F3A] text-white text-xs font-semibold rounded-lg cursor-pointer"
             >
-              Reset Filters
+              {t.common.resetFilters}
             </button>
           </div>
         ) : (
@@ -308,7 +328,7 @@ export function SchedulePage({
                     onClick={() => onSelectEvent(ev)}
                     className="px-4 py-2.5 border border-stone-300 hover:border-[#0B1F3A] text-[#0B1F3A] text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                   >
-                    View Event Details
+                    {t.schedulePage.viewDetails}
                   </button>
                 </div>
               </article>
@@ -319,7 +339,7 @@ export function SchedulePage({
         <div className="bg-white border border-stone-200 rounded-xl p-6 space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <h2 className="font-display text-2xl font-semibold text-[#0B1F3A]">
-              {activeMonth.label} (Sample Calendar)
+              {activeMonth.label}
             </h2>
             <div className="flex items-center gap-2">
               {MONTHS.map((m, i) => (
@@ -390,6 +410,11 @@ export function SchedulePage({
           role="dialog"
           aria-modal="true"
           aria-labelledby="event-detail-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              onSelectEvent(null);
+            }
+          }}
         >
           <div className="bg-white border border-stone-200 rounded-xl max-w-xl w-full p-7 space-y-5 shadow-xl">
             <div className="flex items-start justify-between gap-4">
@@ -437,9 +462,9 @@ export function SchedulePage({
             </p>
 
             <div className="bg-[#FAF9F6] border border-stone-200 rounded-lg p-3.5 text-xs text-slate-600">
-              Disclaimer: Schedule details marked as SAMPLE or Tentative Draft are
-              for informational planning only and are subject to official Nashik
-              Simhastha Kumbh Mela Authority confirmation.
+              Disclaimer: Schedule details marked as Awaiting Official Confirmation or
+              Tentative Draft are subject to official Nashik Simhastha Kumbh Mela
+              Authority notification.
             </div>
 
             <div className="flex justify-end">
@@ -448,7 +473,7 @@ export function SchedulePage({
                 onClick={() => onSelectEvent(null)}
                 className="px-5 py-2.5 bg-[#0B1F3A] text-white text-xs font-semibold rounded-lg cursor-pointer"
               >
-                Close
+                {t.schedulePage.close}
               </button>
             </div>
           </div>

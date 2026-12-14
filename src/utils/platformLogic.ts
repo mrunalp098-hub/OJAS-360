@@ -297,7 +297,7 @@ export function matchFaqAssistant(
   }
 
   const tokens = normalized
-    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .split(/\s+/)
     .filter((t) => t.length >= 2);
 
@@ -335,3 +335,23 @@ export function matchFaqAssistant(
     fallbackMessage: '',
   };
 }
+
+export function buildRegistrationSlipText(fields: {
+  title: string;
+  registrationId: string;
+  lines: [string, string][];
+  disclaimer?: string;
+}): string {
+  const divider = '--------------------------------------------------';
+  const rows = fields.lines.map(([label, val]) => `${label}: ${val}`);
+  return [
+    `OJAS 360 — Simhastha Kumbh Mela Nashik 2027`,
+    fields.title,
+    divider,
+    `Registration ID: ${fields.registrationId}`,
+    ...rows,
+    divider,
+    fields.disclaimer ?? 'Keep this Registration ID for local desk coordination.',
+  ].join('\n');
+}
+

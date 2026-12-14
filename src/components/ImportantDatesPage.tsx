@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
 import type { ImportantDateItem, ImportantDateType } from '../types/kumbh';
+import type { TranslationBundle } from '../data/translations';
 
 interface ImportantDatesPageProps {
+  t: TranslationBundle;
   dates: ImportantDateItem[];
 }
 
@@ -15,7 +17,7 @@ const TYPES: ('All' | ImportantDateType)[] = [
   'Public Advisory',
 ];
 
-export function ImportantDatesPage({ dates }: ImportantDatesPageProps) {
+export function ImportantDatesPage({ t, dates }: ImportantDatesPageProps) {
   const [selectedType, setSelectedType] = useState<string>('All');
 
   const filtered = useMemo(() => {
@@ -28,15 +30,13 @@ export function ImportantDatesPage({ dates }: ImportantDatesPageProps) {
       <div className="pb-8 border-b border-stone-200">
         <div className="space-y-3 max-w-3xl">
           <p className="text-xs font-medium text-[#D95F02]">
-            Sample Reference Timeline · Awaiting Official Gazette Notification
+            {t.importantDatesPage.kicker}
           </p>
           <h1 className="font-display text-4xl sm:text-5xl font-semibold text-[#0B1F3A]">
-            Important Kumbh Mela Dates
+            {t.importantDatesPage.title}
           </h1>
           <p className="text-sm text-slate-600 leading-relaxed">
-            Key bathing observances, ceremonial openings, cultural milestones, and
-            registration deadlines. Every unverified date is explicitly marked as
-            sample or awaiting official confirmation.
+            {t.importantDatesPage.subtitle}
           </p>
         </div>
       </div>
@@ -60,35 +60,46 @@ export function ImportantDatesPage({ dates }: ImportantDatesPageProps) {
       </div>
 
       {/* Timeline Cards */}
-      <div className="relative space-y-6">
-        {filtered.map((item, idx) => (
-          <article
-            key={item.id}
-            className="bg-white border border-stone-200 rounded-xl p-6 sm:p-8 grid grid-cols-1 md:grid-cols-12 gap-6 items-start"
-          >
-            <div className="md:col-span-4 space-y-1">
-              <p className="font-mono text-xs text-slate-400 tabular-nums">
-                {String(idx + 1).padStart(2, '0')}.
-              </p>
-              <p className="font-mono text-lg font-semibold text-[#D95F02] tabular-nums">
-                {item.dateLabel}
-              </p>
-              <p className="text-xs text-slate-500">
-                {item.type} · {item.verificationStatus}
-              </p>
-            </div>
+      {filtered.length === 0 ? (
+        <div className="bg-white border border-stone-200 rounded-xl p-12 text-center space-y-2">
+          <p className="text-base font-semibold text-[#0B1F3A]">
+            {t.importantDatesPage.emptyTitle}
+          </p>
+          <p className="text-sm text-slate-600 max-w-xl mx-auto">
+            {t.importantDatesPage.emptyBody}
+          </p>
+        </div>
+      ) : (
+        <div className="relative space-y-6">
+          {filtered.map((item, idx) => (
+            <article
+              key={item.id}
+              className="bg-white border border-stone-200 rounded-xl p-6 sm:p-8 grid grid-cols-1 md:grid-cols-12 gap-6 items-start"
+            >
+              <div className="md:col-span-4 space-y-1">
+                <p className="font-mono text-xs text-slate-400 tabular-nums">
+                  {String(idx + 1).padStart(2, '0')}.
+                </p>
+                <p className="font-mono text-lg font-semibold text-[#D95F02] tabular-nums">
+                  {item.dateLabel}
+                </p>
+                <p className="text-xs text-slate-500">
+                  {item.type} · {item.verificationStatus}
+                </p>
+              </div>
 
-            <div className="md:col-span-8 space-y-2">
-              <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#0B1F3A]">
-                {item.title}
-              </h2>
-              <p className="text-sm text-slate-600 leading-relaxed">
-                {item.summary}
-              </p>
-            </div>
-          </article>
-        ))}
-      </div>
+              <div className="md:col-span-8 space-y-2">
+                <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#0B1F3A]">
+                  {item.title}
+                </h2>
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  {item.summary}
+                </p>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

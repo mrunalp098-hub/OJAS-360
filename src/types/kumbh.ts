@@ -19,7 +19,6 @@ export type EventCategory =
   | 'Civic Briefing';
 
 export type VerificationStatus =
-  | 'SAMPLE / Awaiting Official Confirmation'
   | 'Awaiting Official Confirmation'
   | 'Tentative Draft'
   | 'Verified';
@@ -33,9 +32,8 @@ export interface KumbhEvent {
   endTime?: string;
   location: string;
   description: string;
-  verificationStatus: 'SAMPLE / Awaiting Official Confirmation' | 'Tentative Draft' | 'Verified';
+  verificationStatus: VerificationStatus;
   published: boolean;
-  isTodayDemo?: boolean;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -55,7 +53,7 @@ export interface ImportantDateItem {
   isoDate: string;
   type: ImportantDateType;
   summary: string;
-  verificationStatus: 'SAMPLE / Awaiting Official Confirmation' | 'Awaiting Official Confirmation' | 'Verified';
+  verificationStatus: VerificationStatus;
   createdAt?: unknown;
   updatedAt?: unknown;
 }

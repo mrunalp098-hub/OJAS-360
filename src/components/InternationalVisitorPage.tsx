@@ -1,6 +1,8 @@
 import {
   AlertTriangle,
   CheckCircle2,
+  Download,
+  ExternalLink,
   Eye,
   EyeOff,
   FileUp,
@@ -15,7 +17,9 @@ import type {
   InternationalVisitorRecord,
   VisaStatus,
 } from '../types/kumbh';
+import type { TranslationBundle } from '../data/translations';
 import {
+  buildRegistrationSlipText,
   maskPassportNumber,
   validateInternationalVisitorForm,
 } from '../utils/platformLogic';
@@ -24,9 +28,10 @@ import {
   deleteInternationalVisitorRegistration,
   fetchMyInternationalRegistrations,
 } from '../services/kumbhService';
-import { signInWithGooglePopup } from '../lib/firebase';
+import { ensurePilgrimSession, signInWithGoogle } from '../lib/firebase';
 
 interface InternationalVisitorPageProps {
+  t: TranslationBundle;
   user: User | null;
 }
 
@@ -63,7 +68,20 @@ const INITIAL_FORM: InternationalVisitorFormInput = {
   privacyConsent: false,
 };
 
+function downloadTextSlip(filename: string, content: string) {
+  const blob = new Blob([content], { type: 'text/plain;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
 export function InternationalVisitorPage({
+  t,
   user,
 }: InternationalVisitorPageProps) {
   const [activeTab, setActiveTab] = useState<'register' | 'dashboard' | 'guidance'>('register');
@@ -72,8 +90,10 @@ export function InternationalVisitorPage({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
+  const [authError, setAuthError] = useState('');
   const [confirmedRegId, setConfirmedRegId] = useState<string | null>(null);
   const [uploadNotice, setUploadNotice] = useState<string | null>(null);
+  const [deleteNotice, setDeleteNotice] = useState<string | null>(null);
 
   const [myRecords, setMyRecords] = useState<InternationalVisitorRecord[]>([]);
   const [loadingRecords, setLoadingRecords] = useState(false);
@@ -91,31 +111,67 @@ export function InternationalVisitorPage({
       .finally(() => setLoadingRecords(false));
   }, [user]);
 
+  const handleGoogleSignIn = async () => {
+    setAuthError('');
+    const res = await signInWithGoogle();
+    if (res.error) {
+      setAuthError(res.error);
+    }
+  };
+
+  const handleDownloadSlip = (rec: InternationalVisitorRecord) => {
+    const text = buildRegistrationSlipText({
+      title: 'International Visitor Information Confirmation',
+      registrationId: rec.registrationId,
+      lines: [
+        ['Full Name (Passport)', rec.fullNamePassport],
+        ['Nationality / Residence', `${rec.nationality} / ${rec.countryOfResidence}`],
+        ['Passport (Masked)', maskPassportNumber(rec.passportNumber)],
+        ['Visa Type & Status', `${rec.visaType} (${rec.visaStatus})`],
+        ['India Dates', `${rec.indiaArrivalDate} to ${rec.indiaDepartureDate}`],
+        ['Nashik Dates', `${rec.nashikArrivalDate} to ${rec.nashikDepartureDate}`],
+        ['Party Size', String(rec.visitorCount)],
+        ['Language Preference', rec.languagePreference],
+        ['Desk Status', rec.status],
+      ],
+      disclaimer:
+        'NOTICE: This registration supports local orientation only. It is NOT an Indian visa, immigration approval, or accommodation guarantee.',
+    });
+    downloadTextSlip(`ojas360-visitor-${rec.registrationId}.txt`, text);
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setSubmitError('');
+    setAuthError('');
     setUploadNotice(null);
+    setDeleteNotice(null);
 
     const validationErrors = validateInternationalVisitorForm(form);
     setErrors(validationErrors);
     if (Object.keys(validationErrors).length > 0) return;
 
-    if (!user) {
-      setSubmitError('Please sign in with Google to submit and manage your visitor registration.');
-      return;
-    }
-
     setSubmitting(true);
     try {
+      const session = user ? { user } : await ensurePilgrimSession();
+      if (!session.user) {
+        setSubmitError(
+          session.error ??
+            'Please sign in with Google to submit and manage your visitor registration.',
+        );
+        return;
+      }
+
+      const activeUser = session.user;
       const res = await createInternationalVisitorRegistration(
-        user.uid,
+        activeUser.uid,
         form,
         selectedFile,
       );
       setConfirmedRegId(res.registrationId);
       if (res.uploadNotice) setUploadNotice(res.uploadNotice);
 
-      const updated = await fetchMyInternationalRegistrations(user.uid);
+      const updated = await fetchMyInternationalRegistrations(activeUser.uid);
       setMyRecords(updated);
       setForm(INITIAL_FORM);
       setSelectedFile(null);
@@ -129,10 +185,13 @@ export function InternationalVisitorPage({
     }
   };
 
-  const handleDeleteRecord = async (recordId: string) => {
+  const handleDeleteRecord = async (recordId: string, regId: string) => {
+    setDeleteNotice(null);
+    setSubmitError('');
     try {
       await deleteInternationalVisitorRegistration(recordId);
       setMyRecords((prev) => prev.filter((r) => r.id !== recordId));
+      setDeleteNotice(`Registration ${regId} has been permanently deleted.`);
     } catch (err) {
       setSubmitError(
         err instanceof Error ? err.message : 'Failed to delete record.',
@@ -146,15 +205,13 @@ export function InternationalVisitorPage({
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-6 border-b border-stone-200">
         <div className="space-y-2 max-w-2xl">
           <p className="text-xs font-medium text-[#D95F02]">
-            Global Pilgrim Coordination · Informational Registration Only
+            {t.internationalPage.kicker}
           </p>
           <h1 className="font-display text-4xl sm:text-5xl font-semibold text-[#0B1F3A]">
-            International Visitor Assistance
+            {t.internationalPage.title}
           </h1>
           <p className="text-sm text-slate-600 leading-relaxed">
-            Register travel itineraries, language preferences, and assistance
-            needs to help Nashik hospitality desks coordinate multilingual
-            orientation.
+            {t.internationalPage.subtitle}
           </p>
         </div>
 
@@ -164,9 +221,9 @@ export function InternationalVisitorPage({
           aria-label="International visitor sections"
         >
           {[
-            { id: 'register', label: 'Registration Form' },
-            { id: 'dashboard', label: `My Dashboard (${myRecords.length})` },
-            { id: 'guidance', label: 'Travel & Stay Guidance' },
+            { id: 'register', label: t.internationalPage.tabRegister },
+            { id: 'dashboard', label: `${t.internationalPage.tabDashboard} (${myRecords.length})` },
+            { id: 'guidance', label: t.internationalPage.tabGuidance },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -193,7 +250,7 @@ export function InternationalVisitorPage({
         <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
         <div className="text-xs text-amber-950 leading-relaxed space-y-1">
           <p className="font-semibold">
-            Important Legal & Immigration Notice
+            {t.internationalPage.legalHeading}
           </p>
           <p>
             This form is strictly an <strong>event visitor-information registration</strong>{' '}
@@ -210,23 +267,39 @@ export function InternationalVisitorPage({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           <div className="lg:col-span-8 bg-white border border-stone-200 rounded-xl p-6 sm:p-8 space-y-6">
             {!user && (
-              <div className="bg-[#FAF9F6] border border-stone-200 rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <p className="text-sm font-semibold text-[#0B1F3A]">
-                    Sign in required for private passport & visa protection
-                  </p>
-                  <p className="text-xs text-slate-600">
-                    Your passport and itinerary data are accessible only to your
-                    authenticated account and authorized administrators.
-                  </p>
+              <div className="bg-[#FAF9F6] border border-stone-200 rounded-xl p-5 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <p className="text-sm font-semibold text-[#0B1F3A]">
+                      Protected Private Session or Google Sign-In
+                    </p>
+                    <p className="text-xs text-slate-600">
+                      Submit immediately with an isolated session, or sign in with
+                      Google to access your dashboard across devices.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleGoogleSignIn()}
+                    className="px-4 py-2.5 bg-[#0B1F3A] text-white text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    {t.common.signInGoogle}
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => void signInWithGooglePopup()}
-                  className="px-4 py-2.5 bg-[#0B1F3A] text-white text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  Sign in with Google
-                </button>
+                {authError && (
+                  <div role="alert" className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-3 flex flex-wrap items-center justify-between gap-2">
+                    <span>{authError}</span>
+                    <a
+                      href={typeof window !== 'undefined' ? window.location.href : '#'}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 font-semibold underline"
+                    >
+                      <span>{t.navbar.openNewTab}</span>
+                      <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                    </a>
+                  </div>
+                )}
               </div>
             )}
 
@@ -581,7 +654,9 @@ export function InternationalVisitorPage({
                 disabled={submitting}
                 className="px-6 py-3 bg-[#D95F02] hover:bg-[#C25200] disabled:opacity-60 text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
               >
-                {submitting ? 'Submitting Registration...' : 'Submit Visitor Information'}
+                {submitting
+                  ? t.internationalPage.submittingButton
+                  : t.internationalPage.submitButton}
               </button>
             </form>
           </div>
@@ -634,27 +709,38 @@ export function InternationalVisitorPage({
             </div>
           )}
 
+          {deleteNotice && (
+            <div role="status" className="bg-stone-100 border border-stone-300 rounded-xl p-4 text-xs text-[#0B1F3A] font-medium">
+              {deleteNotice}
+            </div>
+          )}
+
           {!user ? (
             <div className="bg-white border border-stone-200 rounded-xl p-10 text-center space-y-4">
               <p className="text-base font-semibold text-[#0B1F3A]">
-                Sign in to view or delete your International Visitor records
+                Submit a registration above or sign in with Google to view your records
               </p>
               <button
                 type="button"
-                onClick={() => void signInWithGooglePopup()}
+                onClick={() => void handleGoogleSignIn()}
                 className="px-5 py-2.5 bg-[#0B1F3A] text-white text-xs font-semibold rounded-lg cursor-pointer"
               >
-                Sign in with Google
+                {t.common.signInGoogle}
               </button>
+              {authError && (
+                <p role="alert" className="text-xs text-amber-900 max-w-md mx-auto">
+                  {authError}
+                </p>
+              )}
             </div>
           ) : loadingRecords ? (
             <div className="bg-white border border-stone-200 rounded-xl p-8 text-sm text-slate-600">
-              Loading your visitor dashboard...
+              {t.common.loading}
             </div>
           ) : myRecords.length === 0 ? (
             <div className="bg-white border border-stone-200 rounded-xl p-10 text-center space-y-3">
               <p className="text-base font-semibold text-[#0B1F3A]">
-                No international visitor registrations found for your account
+                No international visitor registrations found for your session
               </p>
               <button
                 type="button"
@@ -685,14 +771,26 @@ export function InternationalVisitorPage({
                           {rec.nationality} · Status: {rec.status}
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => void handleDeleteRecord(rec.id)}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-red-200 text-red-700 hover:bg-red-50 text-xs font-semibold rounded-lg self-start cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Delete My Data</span>
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2 self-start">
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadSlip(rec)}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-stone-200 text-[#0B1F3A] hover:border-[#0B1F3A] text-xs font-semibold rounded-lg cursor-pointer"
+                        >
+                          <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>{t.internationalPage.downloadSlip}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handleDeleteRecord(rec.id, rec.registrationId)
+                          }
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-red-200 text-red-700 hover:bg-red-50 text-xs font-semibold rounded-lg cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Delete My Data</span>
+                        </button>
+                      </div>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">

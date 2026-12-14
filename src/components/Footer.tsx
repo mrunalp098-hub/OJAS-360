@@ -31,22 +31,20 @@ export function Footer({
                 )}
               </h2>
               <p className="text-xs font-medium text-[#F4A261]">
-                Simhastha Kumbh Mela · Nashik 2027
+                {t.hero.kicker}
               </p>
             </div>
             <p className="text-sm text-white/75 leading-relaxed max-w-md">
-              {t.visionTagline} A centralized civic-grade digital experience hub for
-              pilgrims, international guests, volunteers, and event coordinators in
-              Nashik and Trimbakeshwar, Maharashtra.
+              {t.visionTagline} {t.footer.description}
             </p>
             <p className="text-xs text-[#F4A261]">
-              {t.common.sampleNotice}
+              {t.common.officialNotice}
             </p>
           </div>
 
           <div className="md:col-span-4 space-y-3">
             <h3 className="text-xs font-semibold tracking-wider text-white/60">
-              Platform Directory
+              {t.footer.directoryTitle}
             </h3>
             <div className="grid grid-cols-2 gap-y-2 gap-x-4 text-sm">
               <button type="button" onClick={() => go('home')} className="text-left text-white/80 hover:text-white cursor-pointer">
@@ -78,12 +76,12 @@ export function Footer({
 
           <div className="md:col-span-3 space-y-4">
             <h3 className="text-xs font-semibold tracking-wider text-white/60">
-              Emergency & Language
+              {t.footer.emergencyTitle}
             </h3>
             <div className="text-sm text-white/80 space-y-1 tabular-nums">
-              <p>National Emergency: 112</p>
-              <p>Ambulance Helpline: 108</p>
-              <p>Police Assistance: 100</p>
+              <p>{t.footer.nationalEmergency}</p>
+              <p>{t.footer.ambulance}</p>
+              <p>{t.footer.police}</p>
             </div>
             <div className="pt-2 flex items-center gap-2">
               {(['en', 'hi', 'mr'] as LanguageCode[]).map((code) => (
@@ -105,9 +103,7 @@ export function Footer({
         </div>
 
         <div className="pt-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-white/60">
-          <p>
-            OJAS 360 · Simhastha Kumbh Mela Nashik 2027 · Digital Experience & Assistance Platform
-          </p>
+          <p>{t.footer.copyright}</p>
           <button
             type="button"
             onClick={() => go('admin')}

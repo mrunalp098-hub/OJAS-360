@@ -22,10 +22,10 @@ import {
   storage,
 } from '../lib/firebase';
 import {
-  SEED_ANNOUNCEMENTS,
-  SEED_EVENTS,
-  SEED_EXPERIENCE_CENTRE,
-  SEED_IMPORTANT_DATES,
+  LEGACY_SEED_ANNOUNCEMENT_IDS,
+  LEGACY_SEED_DATE_IDS,
+  LEGACY_SEED_EVENT_IDS,
+  LEGACY_SEED_VOLUNTEER_IDS,
 } from '../data/kumbhSeedData';
 import type {
   AnnouncementItem,
@@ -100,7 +100,9 @@ export async function fetchEvents(): Promise<KumbhEvent[]> {
   try {
     const q = query(collection(db, path), orderBy('date', 'asc'), limit(100));
     const snap = await getDocs(q);
-    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<KumbhEvent, 'id'>) }));
+    return snap.docs
+      .filter((d) => !LEGACY_SEED_EVENT_IDS.has(d.id))
+      .map((d) => ({ id: d.id, ...(d.data() as Omit<KumbhEvent, 'id'>) }));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
@@ -162,10 +164,12 @@ export async function fetchImportantDates(): Promise<ImportantDateItem[]> {
   try {
     const q = query(collection(db, path), orderBy('isoDate', 'asc'), limit(60));
     const snap = await getDocs(q);
-    return snap.docs.map((d) => ({
-      id: d.id,
-      ...(d.data() as Omit<ImportantDateItem, 'id'>),
-    }));
+    return snap.docs
+      .filter((d) => !LEGACY_SEED_DATE_IDS.has(d.id))
+      .map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<ImportantDateItem, 'id'>),
+      }));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
@@ -221,10 +225,12 @@ export async function fetchAnnouncements(): Promise<AnnouncementItem[]> {
   try {
     const q = query(collection(db, path), orderBy('createdAt', 'desc'), limit(40));
     const snap = await getDocs(q);
-    return snap.docs.map((d) => ({
-      id: d.id,
-      ...(d.data() as Omit<AnnouncementItem, 'id'>),
-    }));
+    return snap.docs
+      .filter((d) => !LEGACY_SEED_ANNOUNCEMENT_IDS.has(d.id))
+      .map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<AnnouncementItem, 'id'>),
+      }));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
@@ -312,10 +318,12 @@ export async function fetchPublicVolunteers(): Promise<VolunteerPublicProfile[]>
   try {
     const q = query(collection(db, path), orderBy('createdAt', 'desc'), limit(100));
     const snap = await getDocs(q);
-    return snap.docs.map((d) => ({
-      id: d.id,
-      ...(d.data() as Omit<VolunteerPublicProfile, 'id'>),
-    }));
+    return snap.docs
+      .filter((d) => !LEGACY_SEED_VOLUNTEER_IDS.has(d.id))
+      .map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<VolunteerPublicProfile, 'id'>),
+      }));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
@@ -383,6 +391,26 @@ export async function createVolunteerRegistration(
     return { id, registrationId };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function fetchMyVolunteerRegistrations(
+  ownerUid: string,
+): Promise<VolunteerPublicProfile[]> {
+  const path = 'volunteers';
+  try {
+    const q = query(
+      collection(db, path),
+      where('ownerUid', '==', ownerUid),
+      limit(20),
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({
+      id: d.id,
+      ...(d.data() as Omit<VolunteerPublicProfile, 'id'>),
+    }));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
   }
 }
 
@@ -556,6 +584,26 @@ export async function createAssistanceRequest(
   }
 }
 
+export async function fetchMyAssistanceRequests(
+  ownerUid: string,
+): Promise<AssistanceRequestRecord[]> {
+  const path = 'assistance_requests';
+  try {
+    const q = query(
+      collection(db, path),
+      where('ownerUid', '==', ownerUid),
+      limit(20),
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({
+      id: d.id,
+      ...(d.data() as Omit<AssistanceRequestRecord, 'id'>),
+    }));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
 export async function fetchAllAssistanceRequestsAdmin(): Promise<
   AssistanceRequestRecord[]
 > {
@@ -587,60 +635,20 @@ export async function updateAssistanceRequestStatus(
   }
 }
 
-// --- Explicit Admin Seed Action (Quota-safe, runs once on admin click) ---
-export async function seedInitialCatalogToFirestore(): Promise<void> {
+export async function purgeLegacySeedCatalogFromFirestore(): Promise<void> {
   const batch = writeBatch(db);
-  for (const ev of SEED_EVENTS) {
-    batch.set(doc(db, 'events', ev.id), {
-      title: ev.title,
-      category: ev.category,
-      date: ev.date,
-      startTime: ev.startTime,
-      endTime: ev.endTime ?? '',
-      location: ev.location,
-      description: ev.description,
-      verificationStatus: ev.verificationStatus,
-      published: ev.published,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
+  for (const id of LEGACY_SEED_EVENT_IDS) {
+    batch.delete(doc(db, 'events', id));
   }
-  for (const d of SEED_IMPORTANT_DATES) {
-    batch.set(doc(db, 'important_dates', d.id), {
-      title: d.title,
-      dateLabel: d.dateLabel,
-      isoDate: d.isoDate,
-      type: d.type,
-      summary: d.summary,
-      verificationStatus: d.verificationStatus,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
+  for (const id of LEGACY_SEED_DATE_IDS) {
+    batch.delete(doc(db, 'important_dates', id));
   }
-  for (const a of SEED_ANNOUNCEMENTS) {
-    batch.set(doc(db, 'announcements', a.id), {
-      title: a.title,
-      body: a.body,
-      severity: a.severity,
-      published: a.published,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
+  for (const id of LEGACY_SEED_ANNOUNCEMENT_IDS) {
+    batch.delete(doc(db, 'announcements', id));
   }
-  batch.set(doc(db, 'experience_centre', 'main'), {
-    overview: SEED_EXPERIENCE_CENTRE.overview,
-    locationAddress: SEED_EXPERIENCE_CENTRE.locationAddress,
-    openingHours: SEED_EXPERIENCE_CENTRE.openingHours,
-    contactInfo: SEED_EXPERIENCE_CENTRE.contactInfo,
-    facilitiesSummary: SEED_EXPERIENCE_CENTRE.facilitiesSummary ?? '',
-    exhibitionsSummary: SEED_EXPERIENCE_CENTRE.exhibitionsSummary ?? '',
-    guidelinesSummary: SEED_EXPERIENCE_CENTRE.guidelinesSummary ?? '',
-    statusNote: SEED_EXPERIENCE_CENTRE.statusNote,
-    updatedAt: serverTimestamp(),
-  });
   try {
     await batch.commit();
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, 'batch_seed');
+  } catch {
+    // Best-effort admin cleanup; public reads already exclude these IDs
   }
 }

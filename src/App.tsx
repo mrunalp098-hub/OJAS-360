@@ -12,15 +12,9 @@ import { InternationalVisitorPage } from './components/InternationalVisitorPage'
 import { Navbar } from './components/Navbar';
 import { SchedulePage } from './components/SchedulePage';
 import { VolunteerPage } from './components/VolunteerPage';
-import {
-  SEED_ANNOUNCEMENTS,
-  SEED_EVENTS,
-  SEED_EXPERIENCE_CENTRE,
-  SEED_IMPORTANT_DATES,
-  SEED_VOLUNTEERS,
-} from './data/kumbhSeedData';
+import { SEED_EXPERIENCE_CENTRE } from './data/kumbhSeedData';
 import { TRANSLATIONS } from './data/translations';
-import { auth, isAdminUser } from './lib/firebase';
+import { auth, completeRedirectSignIn, isAdminUser } from './lib/firebase';
 import {
   checkIsAdminInDb,
   fetchAnnouncements,
@@ -46,13 +40,10 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
 
-  const [events, setEvents] = useState<KumbhEvent[]>(SEED_EVENTS);
-  const [importantDates, setImportantDates] =
-    useState<ImportantDateItem[]>(SEED_IMPORTANT_DATES);
-  const [announcements, setAnnouncements] =
-    useState<AnnouncementItem[]>(SEED_ANNOUNCEMENTS);
-  const [volunteers, setVolunteers] =
-    useState<VolunteerPublicProfile[]>(SEED_VOLUNTEERS);
+  const [events, setEvents] = useState<KumbhEvent[]>([]);
+  const [importantDates, setImportantDates] = useState<ImportantDateItem[]>([]);
+  const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
+  const [volunteers, setVolunteers] = useState<VolunteerPublicProfile[]>([]);
   const [experienceCentre, setExperienceCentre] =
     useState<ExperienceCentreData>(SEED_EXPERIENCE_CENTRE);
   const [selectedEvent, setSelectedEvent] = useState<KumbhEvent | null>(null);
@@ -67,31 +58,29 @@ export default function App() {
         fetchExperienceCentre(),
       ]);
 
-      if (evRes.status === 'fulfilled' && evRes.value.length > 0) {
+      if (evRes.status === 'fulfilled') {
         setEvents(evRes.value);
       }
-      if (dateRes.status === 'fulfilled' && dateRes.value.length > 0) {
+      if (dateRes.status === 'fulfilled') {
         setImportantDates(dateRes.value);
       }
-      if (annRes.status === 'fulfilled' && annRes.value.length > 0) {
+      if (annRes.status === 'fulfilled') {
         setAnnouncements(annRes.value);
       }
-      if (volRes.status === 'fulfilled' && volRes.value.length > 0) {
-        // Merge live volunteers with sample directory if desired, or prioritize live
-        const liveIds = new Set(volRes.value.map((v) => v.id));
-        const remainingSeeds = SEED_VOLUNTEERS.filter((s) => !liveIds.has(s.id));
-        setVolunteers([...volRes.value, ...remainingSeeds]);
+      if (volRes.status === 'fulfilled') {
+        setVolunteers(volRes.value);
       }
       if (ecRes.status === 'fulfilled' && ecRes.value) {
         setExperienceCentre(ecRes.value);
       }
     } catch {
-      // Fall back silently to bundled sample catalog
+      // Keep current state if offline or unavailable
     }
   }, []);
 
   useEffect(() => {
     void refreshPublicCatalog();
+    void completeRedirectSignIn();
   }, [refreshPublicCatalog]);
 
   useEffect(() => {
@@ -101,7 +90,7 @@ export default function App() {
         const quickAdmin = isAdminUser(currentUser);
         setIsAdmin(quickAdmin);
         try {
-          if (currentUser.email) {
+          if (currentUser.email && !currentUser.isAnonymous && currentUser.emailVerified) {
             await syncUserProfile(
               currentUser.uid,
               currentUser.email,
@@ -109,7 +98,7 @@ export default function App() {
               language,
             );
           }
-          if (!quickAdmin) {
+          if (!quickAdmin && !currentUser.isAnonymous) {
             const dbAdmin = await checkIsAdminInDb(
               currentUser.uid,
               currentUser.email,
@@ -160,6 +149,7 @@ export default function App() {
 
           {route === 'schedule' && (
             <SchedulePage
+              t={t}
               events={events}
               selectedEvent={selectedEvent}
               onSelectEvent={setSelectedEvent}
@@ -167,11 +157,12 @@ export default function App() {
           )}
 
           {route === 'important-dates' && (
-            <ImportantDatesPage dates={importantDates} />
+            <ImportantDatesPage t={t} dates={importantDates} />
           )}
 
           {route === 'volunteer' && (
             <VolunteerPage
+              t={t}
               volunteers={volunteers}
               user={user}
               onVolunteerCreated={(newVol) =>
@@ -181,20 +172,21 @@ export default function App() {
           )}
 
           {route === 'international-visitors' && (
-            <InternationalVisitorPage user={user} />
+            <InternationalVisitorPage t={t} user={user} />
           )}
 
-          {route === 'handholding' && <HandholdingPage user={user} />}
+          {route === 'handholding' && <HandholdingPage t={t} user={user} />}
 
           {route === 'experience-centre' && (
             <ExperienceCentrePage
+              t={t}
               data={experienceCentre}
               onNavigate={setRoute}
             />
           )}
 
           {route === 'about-kumbh' && (
-            <AboutKumbhPage onNavigate={setRoute} />
+            <AboutKumbhPage t={t} onNavigate={setRoute} />
           )}
 
           {route === 'admin' && (
