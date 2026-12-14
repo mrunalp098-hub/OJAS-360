@@ -11,6 +11,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import type { User } from 'firebase/auth';
 import type {
   AnnouncementItem,
   ExperienceCentreData,
@@ -20,9 +21,11 @@ import type {
 } from '../types/kumbh';
 import type { TranslationBundle } from '../data/translations';
 import { getCountdownParts } from '../utils/platformLogic';
+import { EmergencyQuickWidget } from './EmergencyQuickWidget';
 
 interface HomePageProps {
   t: TranslationBundle;
+  user: User | null;
   events: KumbhEvent[];
   importantDates: ImportantDateItem[];
   announcements: AnnouncementItem[];
@@ -33,6 +36,7 @@ interface HomePageProps {
 
 export function HomePage({
   t,
+  user,
   events,
   importantDates,
   announcements,
@@ -212,7 +216,10 @@ export function HomePage({
         </div>
       </section>
 
-      {/* 2. Important Announcements & Emergency Updates */}
+      {/* 2. Quick Emergency SOS & Khoya-Paya (Lost & Found) Widget */}
+      <EmergencyQuickWidget t={t} user={user} onNavigate={onNavigate} />
+
+      {/* 3. Important Announcements & Emergency Updates */}
       <section className="max-w-[1280px] mx-auto px-4 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
           <div className="flex items-center gap-2.5">

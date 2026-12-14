@@ -10,6 +10,7 @@ import { HomePage } from './components/HomePage';
 import { ImportantDatesPage } from './components/ImportantDatesPage';
 import { InternationalVisitorPage } from './components/InternationalVisitorPage';
 import { Navbar } from './components/Navbar';
+import { PilgrimChatbotWidget } from './components/PilgrimChatbotWidget';
 import { SchedulePage } from './components/SchedulePage';
 import { VolunteerPage } from './components/VolunteerPage';
 import { SEED_EXPERIENCE_CENTRE } from './data/kumbhSeedData';
@@ -138,6 +139,7 @@ export default function App() {
           {route === 'home' && (
             <HomePage
               t={t}
+              user={user}
               events={events}
               importantDates={importantDates}
               announcements={announcements}
@@ -208,6 +210,15 @@ export default function App() {
           language={language}
           onLanguageChange={setLanguage}
           t={t}
+        />
+
+        <PilgrimChatbotWidget
+          t={t}
+          language={language}
+          events={events}
+          importantDates={importantDates}
+          announcements={announcements}
+          onNavigate={setRoute}
         />
       </div>
     </ErrorBoundary>
