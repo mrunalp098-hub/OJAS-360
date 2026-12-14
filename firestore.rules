@@ -1,0 +1,441 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'mrunalpawar073@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidStringList(val, maxItems) {
+      return val is list && val.size() >= 1 && val.size() <= maxItems && val[0] is string && val[0].size() >= 1 && val[0].size() <= 60;
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'preferredLanguage', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'preferredLanguage', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isValidStr(data.email, 3, 200)
+        && isValidStr(data.displayName, 1, 120)
+        && data.role in ['visitor', 'volunteer', 'admin']
+        && data.preferredLanguage in ['en', 'hi', 'mr']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVolunteerPublic(data) {
+      return data.keys().hasAll([
+          'registrationId', 'ownerUid', 'fullName', 'city', 'state',
+          'languagesKnown', 'skills', 'areaOfInterest', 'preferredDates',
+          'availableSlots', 'assignedDepartment', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'registrationId', 'ownerUid', 'fullName', 'city', 'state',
+          'languagesKnown', 'skills', 'areaOfInterest', 'preferredDates',
+          'availableSlots', 'assignedDepartment', 'status', 'experienceSummary',
+          'profilePhotoUrl', 'createdAt', 'updatedAt'
+        ])
+        && isValidStr(data.registrationId, 6, 40)
+        && data.registrationId.matches('^[A-Z0-9_\\-]+$')
+        && isValidId(data.ownerUid)
+        && isValidStr(data.fullName, 2, 120)
+        && isValidStr(data.city, 2, 80)
+        && isValidStr(data.state, 2, 80)
+        && isValidStringList(data.languagesKnown, 10)
+        && isValidStringList(data.skills, 12)
+        && isValidStr(data.areaOfInterest, 2, 100)
+        && isValidStr(data.preferredDates, 2, 120)
+        && isValidStr(data.availableSlots, 2, 120)
+        && isValidStr(data.assignedDepartment, 1, 100)
+        && data.status in ['Pending', 'Approved', 'Assigned', 'Active', 'Completed']
+        && (!('experienceSummary' in data) || isValidStr(data.experienceSummary, 0, 600))
+        && (!('profilePhotoUrl' in data) || isValidStr(data.profilePhotoUrl, 0, 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVolunteerPrivatePii(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'age', 'mobileNumber', 'email', 'address',
+          'emergencyContact', 'consentAccepted', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid', 'age', 'gender', 'mobileNumber', 'email', 'address',
+          'emergencyContact', 'consentAccepted', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerUid)
+        && data.age is int && data.age >= 18 && data.age <= 95
+        && (!('gender' in data) || isValidStr(data.gender, 0, 40))
+        && isValidStr(data.mobileNumber, 7, 24)
+        && isValidStr(data.email, 3, 200)
+        && isValidStr(data.address, 5, 300)
+        && isValidStr(data.emergencyContact, 5, 160)
+        && data.consentAccepted == true
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInternationalVisitor(data) {
+      return data.keys().hasAll([
+          'registrationId', 'ownerUid', 'fullNamePassport', 'nationality',
+          'countryOfResidence', 'email', 'mobileWithCountryCode', 'passportNumber',
+          'visaType', 'visaStatus', 'indiaArrivalDate', 'indiaDepartureDate',
+          'nashikArrivalDate', 'nashikDepartureDate', 'visitorCount',
+          'emergencyContact', 'languagePreference', 'privacyConsent', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'registrationId', 'ownerUid', 'fullNamePassport', 'nationality',
+          'countryOfResidence', 'email', 'mobileWithCountryCode', 'passportNumber',
+          'visaType', 'visaStatus', 'visaValidFrom', 'visaValidTo',
+          'indiaArrivalDate', 'indiaDepartureDate', 'nashikArrivalDate',
+          'nashikDepartureDate', 'visitorCount', 'accommodationName',
+          'accommodationAddress', 'emergencyContact', 'languagePreference',
+          'specialAssistance', 'documentReferenceName', 'privacyConsent',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidStr(data.registrationId, 6, 40)
+        && data.registrationId.matches('^[A-Z0-9_\\-]+$')
+        && isValidId(data.ownerUid)
+        && isValidStr(data.fullNamePassport, 2, 150)
+        && isValidStr(data.nationality, 2, 80)
+        && isValidStr(data.countryOfResidence, 2, 80)
+        && isValidStr(data.email, 3, 200)
+        && isValidStr(data.mobileWithCountryCode, 7, 30)
+        && isValidStr(data.passportNumber, 4, 30)
+        && isValidStr(data.visaType, 2, 60)
+        && data.visaStatus in ['Applied', 'Approved', 'Valid Multiple-Entry', 'e-Visa Granted', 'Pending']
+        && (!('visaValidFrom' in data) || isValidStr(data.visaValidFrom, 0, 20))
+        && (!('visaValidTo' in data) || isValidStr(data.visaValidTo, 0, 20))
+        && isValidStr(data.indiaArrivalDate, 8, 20)
+        && isValidStr(data.indiaDepartureDate, 8, 20)
+        && isValidStr(data.nashikArrivalDate, 8, 20)
+        && isValidStr(data.nashikDepartureDate, 8, 20)
+        && data.visitorCount is int && data.visitorCount >= 1 && data.visitorCount <= 50
+        && (!('accommodationName' in data) || isValidStr(data.accommodationName, 0, 150))
+        && (!('accommodationAddress' in data) || isValidStr(data.accommodationAddress, 0, 300))
+        && isValidStr(data.emergencyContact, 5, 160)
+        && isValidStr(data.languagePreference, 2, 40)
+        && (!('specialAssistance' in data) || isValidStr(data.specialAssistance, 0, 400))
+        && (!('documentReferenceName' in data) || isValidStr(data.documentReferenceName, 0, 200))
+        && data.privacyConsent == true
+        && data.status in ['Registered', 'Verified by Desk', 'Assistance Assigned']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEvent(data) {
+      return data.keys().hasAll([
+          'title', 'category', 'date', 'startTime', 'location',
+          'description', 'verificationStatus', 'published', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'category', 'date', 'startTime', 'endTime', 'location',
+          'description', 'verificationStatus', 'published', 'createdAt', 'updatedAt'
+        ])
+        && isValidStr(data.title, 3, 160)
+        && data.category in ['Shahi Snan', 'Religious Ceremony', 'Cultural Program', 'Spiritual Discourse', 'Civic Briefing']
+        && isValidStr(data.date, 8, 20)
+        && isValidStr(data.startTime, 3, 20)
+        && (!('endTime' in data) || isValidStr(data.endTime, 0, 20))
+        && isValidStr(data.location, 2, 120)
+        && isValidStr(data.description, 10, 1200)
+        && data.verificationStatus in ['SAMPLE / Awaiting Official Confirmation', 'Tentative Draft', 'Verified']
+        && data.published is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidImportantDate(data) {
+      return data.keys().hasAll([
+          'title', 'dateLabel', 'isoDate', 'type', 'summary',
+          'verificationStatus', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'dateLabel', 'isoDate', 'type', 'summary',
+          'verificationStatus', 'createdAt', 'updatedAt'
+        ])
+        && isValidStr(data.title, 3, 160)
+        && isValidStr(data.dateLabel, 3, 60)
+        && isValidStr(data.isoDate, 8, 20)
+        && data.type in ['Major Bathing Date', 'Ceremony', 'Religious Event', 'Cultural Event', 'Registration Deadline', 'Public Advisory']
+        && isValidStr(data.summary, 5, 600)
+        && data.verificationStatus in ['SAMPLE / Awaiting Official Confirmation', 'Awaiting Official Confirmation', 'Verified']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll(['title', 'body', 'severity', 'published', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'body', 'severity', 'published', 'createdAt', 'updatedAt'])
+        && isValidStr(data.title, 3, 160)
+        && isValidStr(data.body, 5, 1000)
+        && data.severity in ['Info', 'Advisory', 'Urgent']
+        && data.published is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExperienceCentre(data) {
+      return data.keys().hasAll(['overview', 'locationAddress', 'openingHours', 'contactInfo', 'statusNote', 'updatedAt'])
+        && data.keys().hasOnly([
+          'overview', 'locationAddress', 'openingHours', 'contactInfo',
+          'facilitiesSummary', 'exhibitionsSummary', 'guidelinesSummary',
+          'statusNote', 'updatedAt'
+        ])
+        && isValidStr(data.overview, 10, 1500)
+        && isValidStr(data.locationAddress, 5, 300)
+        && isValidStr(data.openingHours, 5, 200)
+        && isValidStr(data.contactInfo, 5, 200)
+        && (!('facilitiesSummary' in data) || isValidStr(data.facilitiesSummary, 0, 800))
+        && (!('exhibitionsSummary' in data) || isValidStr(data.exhibitionsSummary, 0, 800))
+        && (!('guidelinesSummary' in data) || isValidStr(data.guidelinesSummary, 0, 800))
+        && isValidStr(data.statusNote, 3, 200)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAssistanceRequest(data) {
+      return data.keys().hasAll(['requestId', 'ownerUid', 'requesterName', 'category', 'details', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['requestId', 'ownerUid', 'requesterName', 'category', 'details', 'status', 'createdAt', 'updatedAt'])
+        && isValidStr(data.requestId, 6, 40)
+        && data.requestId.matches('^[A-Z0-9_\\-]+$')
+        && isValidId(data.ownerUid)
+        && isValidStr(data.requesterName, 2, 120)
+        && data.category in ['Senior Citizen', 'Differently-Abled', 'Medical Guidance', 'Lost & Found', 'International Support', 'General']
+        && isValidStr(data.details, 10, 1000)
+        && data.status in ['Open', 'In Progress', 'Resolved']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Match Blocks ---
+
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && isOwner(adminUid);
+      allow list, create, update, delete: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && (incoming().role == 'visitor' || isAdmin())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredLanguage', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin();
+    }
+
+    // Public volunteer directory (no PII stored here)
+    match /volunteers/{volunteerId} {
+      allow get: if isValidId(volunteerId);
+      allow list: if true;
+      allow create: if isVerifiedUser()
+        && isValidId(volunteerId)
+        && isValidVolunteerPublic(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (incoming().status == 'Pending' && incoming().assignedDepartment == 'Unassigned')
+        );
+      allow update: if isVerifiedUser()
+        && isValidId(volunteerId)
+        && isValidVolunteerPublic(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().registrationId == existing().registrationId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'assignedDepartment', 'updatedAt'])) ||
+          (
+            existing().ownerUid == request.auth.uid
+            && existing().status != 'Completed'
+            && incoming().status == existing().status
+            && incoming().assignedDepartment == existing().assignedDepartment
+            && incoming().diff(existing()).affectedKeys().hasOnly(['preferredDates', 'availableSlots', 'experienceSummary', 'updatedAt'])
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(volunteerId) && (existing().ownerUid == request.auth.uid || isAdmin());
+
+      // Strictly private volunteer PII subcollection
+      match /private/{docId} {
+        allow get: if isValidId(volunteerId) && docId == 'pii' && isSignedIn() && (existing().ownerUid == request.auth.uid || isAdmin());
+        allow list: if false;
+        allow create: if isVerifiedUser()
+          && isValidId(volunteerId)
+          && docId == 'pii'
+          && isValidVolunteerPrivatePii(incoming())
+          && incoming().ownerUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/volunteers/$(volunteerId));
+        allow update: if isVerifiedUser()
+          && isValidId(volunteerId)
+          && docId == 'pii'
+          && isValidVolunteerPrivatePii(incoming())
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (
+              existing().ownerUid == request.auth.uid
+              && incoming().diff(existing()).affectedKeys().hasOnly(['mobileNumber', 'address', 'emergencyContact', 'updatedAt'])
+            )
+          );
+        allow delete: if isVerifiedUser() && isValidId(volunteerId) && docId == 'pii' && (existing().ownerUid == request.auth.uid || isAdmin());
+      }
+    }
+
+    // International visitor registrations (strict owner + admin only)
+    match /international_visitors/{visitorId} {
+      allow get: if isValidId(visitorId) && isSignedIn() && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(visitorId)
+        && isValidInternationalVisitor(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().status == 'Registered'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(visitorId)
+        && isValidInternationalVisitor(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().registrationId == existing().registrationId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+          (
+            existing().ownerUid == request.auth.uid
+            && incoming().status == existing().status
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'nashikArrivalDate', 'nashikDepartureDate', 'accommodationName',
+              'accommodationAddress', 'emergencyContact', 'specialAssistance', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(visitorId) && (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+
+    // Public catalog collections (admin-managed)
+    match /events/{eventId} {
+      allow get: if isValidId(eventId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(eventId) && isValidEvent(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(eventId) && isValidEvent(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'date', 'startTime', 'endTime', 'location', 'description', 'verificationStatus', 'published', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(eventId);
+    }
+
+    match /important_dates/{dateId} {
+      allow get: if isValidId(dateId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(dateId) && isValidImportantDate(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(dateId) && isValidImportantDate(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'dateLabel', 'isoDate', 'type', 'summary', 'verificationStatus', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(dateId);
+    }
+
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(announcementId) && isValidAnnouncement(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(announcementId) && isValidAnnouncement(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'severity', 'published', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(announcementId);
+    }
+
+    match /experience_centre/{centreId} {
+      allow get: if isValidId(centreId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(centreId) && isValidExperienceCentre(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(centreId) && isValidExperienceCentre(incoming()) && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'overview', 'locationAddress', 'openingHours', 'contactInfo',
+          'facilitiesSummary', 'exhibitionsSummary', 'guidelinesSummary',
+          'statusNote', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(centreId);
+    }
+
+    // Assistance Requests (strict owner + admin)
+    match /assistance_requests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(requestId)
+        && isValidAssistanceRequest(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().status == 'Open'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(requestId)
+        && isValidAssistanceRequest(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().requestId == existing().requestId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(requestId) && (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+  }
+}

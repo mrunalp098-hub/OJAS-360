@@ -1,0 +1,6 @@
+{
+  "name": "Simhastha Kumbh Mela Nashik 2027",
+  "description": "One platform. Every pilgrim. Every experience. Digital information, scheduling, volunteer coordination, and international visitor assistance hub for Simhastha Kumbh Mela Nashik 2027.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

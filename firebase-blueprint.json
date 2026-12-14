@@ -1,0 +1,263 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and role assignment.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["visitor", "volunteer", "admin"] },
+        "preferredLanguage": { "type": "string", "enum": ["en", "hi", "mr"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "preferredLanguage", "createdAt", "updatedAt"]
+    },
+    "VolunteerPublic": {
+      "title": "VolunteerPublic",
+      "description": "Public directory profile for registered volunteers without PII.",
+      "type": "object",
+      "properties": {
+        "registrationId": { "type": "string", "minLength": 6, "maxLength": 40, "pattern": "^[A-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "state": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "languagesKnown": { "type": "array", "description": "Max 10 languages" },
+        "skills": { "type": "array", "description": "Max 12 skills" },
+        "areaOfInterest": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "preferredDates": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "availableSlots": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "assignedDepartment": { "type": "string", "maxLength": 100 },
+        "status": { "type": "string", "enum": ["Pending", "Approved", "Assigned", "Active", "Completed"] },
+        "experienceSummary": { "type": "string", "maxLength": 600 },
+        "profilePhotoUrl": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "registrationId",
+        "ownerUid",
+        "fullName",
+        "city",
+        "state",
+        "languagesKnown",
+        "skills",
+        "areaOfInterest",
+        "preferredDates",
+        "availableSlots",
+        "assignedDepartment",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VolunteerPrivatePii": {
+      "title": "VolunteerPrivatePii",
+      "description": "Protected volunteer personal contact and emergency details.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "age": { "type": "integer" },
+        "gender": { "type": "string", "maxLength": 40 },
+        "mobileNumber": { "type": "string", "minLength": 7, "maxLength": 24 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "address": { "type": "string", "minLength": 5, "maxLength": 300 },
+        "emergencyContact": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "consentAccepted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerUid",
+        "age",
+        "mobileNumber",
+        "email",
+        "address",
+        "emergencyContact",
+        "consentAccepted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "InternationalVisitor": {
+      "title": "InternationalVisitor",
+      "description": "Event visitor-information registration for international pilgrims (strictly owner and admin read).",
+      "type": "object",
+      "properties": {
+        "registrationId": { "type": "string", "minLength": 6, "maxLength": 40, "pattern": "^[A-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullNamePassport": { "type": "string", "minLength": 2, "maxLength": 150 },
+        "nationality": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "countryOfResidence": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "mobileWithCountryCode": { "type": "string", "minLength": 7, "maxLength": 30 },
+        "passportNumber": { "type": "string", "minLength": 4, "maxLength": 30 },
+        "visaType": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "visaStatus": { "type": "string", "enum": ["Applied", "Approved", "Valid Multiple-Entry", "e-Visa Granted", "Pending"] },
+        "visaValidFrom": { "type": "string", "maxLength": 20 },
+        "visaValidTo": { "type": "string", "maxLength": 20 },
+        "indiaArrivalDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "indiaDepartureDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "nashikArrivalDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "nashikDepartureDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "visitorCount": { "type": "integer" },
+        "accommodationName": { "type": "string", "maxLength": 150 },
+        "accommodationAddress": { "type": "string", "maxLength": 300 },
+        "emergencyContact": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "languagePreference": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "specialAssistance": { "type": "string", "maxLength": 400 },
+        "documentReferenceName": { "type": "string", "maxLength": 200 },
+        "privacyConsent": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["Registered", "Verified by Desk", "Assistance Assigned"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "registrationId",
+        "ownerUid",
+        "fullNamePassport",
+        "nationality",
+        "countryOfResidence",
+        "email",
+        "mobileWithCountryCode",
+        "passportNumber",
+        "visaType",
+        "visaStatus",
+        "indiaArrivalDate",
+        "indiaDepartureDate",
+        "nashikArrivalDate",
+        "nashikDepartureDate",
+        "visitorCount",
+        "emergencyContact",
+        "languagePreference",
+        "privacyConsent",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "KumbhEvent": {
+      "title": "KumbhEvent",
+      "description": "Scheduled ceremony, cultural program, or timetable entry.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "category": { "type": "string", "enum": ["Shahi Snan", "Religious Ceremony", "Cultural Program", "Spiritual Discourse", "Civic Briefing"] },
+        "date": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "startTime": { "type": "string", "minLength": 3, "maxLength": 20 },
+        "endTime": { "type": "string", "maxLength": 20 },
+        "location": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 1200 },
+        "verificationStatus": { "type": "string", "enum": ["SAMPLE / Awaiting Official Confirmation", "Tentative Draft", "Verified"] },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "date", "startTime", "location", "description", "verificationStatus", "published", "createdAt", "updatedAt"]
+    },
+    "ImportantDate": {
+      "title": "ImportantDate",
+      "description": "Milestone bathing dates, ceremonies, or registration deadlines.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "dateLabel": { "type": "string", "minLength": 3, "maxLength": 60 },
+        "isoDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "type": { "type": "string", "enum": ["Major Bathing Date", "Ceremony", "Religious Event", "Cultural Event", "Registration Deadline", "Public Advisory"] },
+        "summary": { "type": "string", "minLength": 5, "maxLength": 600 },
+        "verificationStatus": { "type": "string", "enum": ["SAMPLE / Awaiting Official Confirmation", "Awaiting Official Confirmation", "Verified"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "dateLabel", "isoDate", "type", "summary", "verificationStatus", "createdAt", "updatedAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Public bulletin and emergency advisories.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "body": { "type": "string", "minLength": 5, "maxLength": 1000 },
+        "severity": { "type": "string", "enum": ["Info", "Advisory", "Urgent"] },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "body", "severity", "published", "createdAt", "updatedAt"]
+    },
+    "ExperienceCentreInfo": {
+      "title": "ExperienceCentreInfo",
+      "description": "Kumbh Experience Centre overview, hours, facilities, and visitor guidelines.",
+      "type": "object",
+      "properties": {
+        "overview": { "type": "string", "minLength": 10, "maxLength": 1500 },
+        "locationAddress": { "type": "string", "minLength": 5, "maxLength": 300 },
+        "openingHours": { "type": "string", "minLength": 5, "maxLength": 200 },
+        "contactInfo": { "type": "string", "minLength": 5, "maxLength": 200 },
+        "facilitiesSummary": { "type": "string", "maxLength": 800 },
+        "exhibitionsSummary": { "type": "string", "maxLength": 800 },
+        "guidelinesSummary": { "type": "string", "maxLength": 800 },
+        "statusNote": { "type": "string", "maxLength": 200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["overview", "locationAddress", "openingHours", "contactInfo", "statusNote", "updatedAt"]
+    },
+    "AssistanceRequest": {
+      "title": "AssistanceRequest",
+      "description": "Pilgrim handholding and accessibility assistance request.",
+      "type": "object",
+      "properties": {
+        "requestId": { "type": "string", "minLength": 6, "maxLength": 40, "pattern": "^[A-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requesterName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["Senior Citizen", "Differently-Abled", "Medical Guidance", "Lost & Found", "International Support", "General"] },
+        "details": { "type": "string", "minLength": 10, "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["Open", "In Progress", "Resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requestId", "ownerUid", "requesterName", "category", "details", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account metadata and preferences."
+    },
+    "/volunteers/{volunteerId}": {
+      "schema": { "$ref": "#/entities/VolunteerPublic" },
+      "description": "Public volunteer directory profile (no PII)."
+    },
+    "/volunteers/{volunteerId}/private/pii": {
+      "schema": { "$ref": "#/entities/VolunteerPrivatePii" },
+      "description": "Restricted volunteer PII (phone, email, address, emergency contact)."
+    },
+    "/international_visitors/{visitorId}": {
+      "schema": { "$ref": "#/entities/InternationalVisitor" },
+      "description": "Restricted international visitor event-information registrations."
+    },
+    "/events/{eventId}": {
+      "schema": { "$ref": "#/entities/KumbhEvent" },
+      "description": "Publicly readable event timetable entries managed by admins."
+    },
+    "/important_dates/{dateId}": {
+      "schema": { "$ref": "#/entities/ImportantDate" },
+      "description": "Publicly readable key Kumbh dates and advisories managed by admins."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Public announcements and emergency updates managed by admins."
+    },
+    "/experience_centre/{centreId}": {
+      "schema": { "$ref": "#/entities/ExperienceCentreInfo" },
+      "description": "Kumbh Experience Centre details managed by admins."
+    },
+    "/assistance_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/AssistanceRequest" },
+      "description": "Pilgrim handholding requests restricted to owner and admins."
+    }
+  }
+}
