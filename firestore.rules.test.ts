@@ -27,6 +27,7 @@ test('Every collection in firebase-blueprint.json has a corresponding match bloc
     'match /announcements/{announcementId}',
     'match /experience_centre/{centreId}',
     'match /assistance_requests/{requestId}',
+    'match /digital_passes/{passId}',
   ];
   for (const m of expectedMatches) {
     assert.ok(
@@ -34,7 +35,7 @@ test('Every collection in firebase-blueprint.json has a corresponding match bloc
       `Missing match block in firestore.rules: ${m}`,
     );
   }
-  assert.equal(Object.keys(blueprint.firestore).length, 9);
+  assert.equal(Object.keys(blueprint.firestore).length, 10);
 });
 
 test('Volunteer PII subcollection and International Visitors prohibit public reads', () => {

@@ -89,6 +89,21 @@ test('buildPilgrimSystemInstruction enforces official-date guardrail and embeds 
   assert.ok(hiPrompt.includes('Hindi (हिन्दी)'));
   assert.ok(hiPrompt.includes('First Amrit Snan Briefing'));
   assert.ok(hiPrompt.includes('Official MTDC Tent Zone'));
+
+  const guCheck = validateAssistantRequest({
+    message: 'How do I reach Ramkund?',
+    language: 'gu',
+  });
+  assert.equal(guCheck.ok, true);
+  if (guCheck.ok) {
+    assert.equal(guCheck.data.language, 'gu');
+  }
+  const jaPrompt = buildPilgrimSystemInstruction('ja', {
+    events: [],
+    importantDates: [],
+    announcementTitles: [],
+  });
+  assert.ok(jaPrompt.includes('Japanese (日本語)'));
 });
 
 test('parseAssistantLines parses bullets and bold spans without HTML injection', () => {

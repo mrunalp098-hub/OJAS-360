@@ -31,6 +31,9 @@ import type {
   AnnouncementItem,
   AssistanceCategory,
   AssistanceRequestRecord,
+  DigitalPassFormInput,
+  DigitalPassRecord,
+  DigitalPassStatus,
   ExperienceCentreData,
   ImportantDateItem,
   InternationalVisitorFormInput,
@@ -56,7 +59,6 @@ export async function syncUserProfile(
   displayName: string,
   preferredLanguage: LanguageCode,
 ): Promise<void> {
-  const path = `users/${uid}`;
   try {
     const userRef = doc(db, 'users', uid);
     const snap = await getDoc(userRef);
@@ -80,7 +82,8 @@ export async function syncUserProfile(
       });
     }
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
+    // Non-blocking preference sync: log safely without crashing app shell
+    console.warn('Profile sync skipped:', error instanceof Error ? error.message : String(error));
   }
 }
 
@@ -650,5 +653,83 @@ export async function purgeLegacySeedCatalogFromFirestore(): Promise<void> {
     await batch.commit();
   } catch {
     // Best-effort admin cleanup; public reads already exclude these IDs
+  }
+}
+
+// --- Digital Passes & QR Bookings ---
+export async function createDigitalPass(
+  ownerUid: string,
+  input: DigitalPassFormInput,
+): Promise<DigitalPassRecord> {
+  const id = makeDocId('pass');
+  const passId = generateRegistrationId('PAS');
+  const qrToken = `OJAS360|${passId}|${input.passType}|${input.scheduledDate}`;
+  const path = `digital_passes/${id}`;
+
+  try {
+    await setDoc(doc(db, 'digital_passes', id), {
+      passId,
+      ownerUid,
+      pilgrimName: input.pilgrimName.trim().slice(0, 120),
+      passType: input.passType,
+      sectorLocation: input.sectorLocation.trim().slice(0, 120),
+      scheduledDate: input.scheduledDate.trim().slice(0, 20),
+      timeSlot: input.timeSlot.trim().slice(0, 60),
+      groupSize: Number(input.groupSize),
+      qrToken: qrToken.slice(0, 120),
+      status: 'Active',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return {
+      id,
+      passId,
+      ownerUid,
+      pilgrimName: input.pilgrimName.trim().slice(0, 120),
+      passType: input.passType,
+      sectorLocation: input.sectorLocation.trim().slice(0, 120),
+      scheduledDate: input.scheduledDate.trim().slice(0, 20),
+      timeSlot: input.timeSlot.trim().slice(0, 60),
+      groupSize: Number(input.groupSize),
+      qrToken: qrToken.slice(0, 120),
+      status: 'Active',
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function fetchMyDigitalPasses(
+  ownerUid: string,
+): Promise<DigitalPassRecord[]> {
+  const path = 'digital_passes';
+  try {
+    const q = query(
+      collection(db, path),
+      where('ownerUid', '==', ownerUid),
+      limit(30),
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({
+      id: d.id,
+      ...(d.data() as Omit<DigitalPassRecord, 'id'>),
+    }));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function updateDigitalPassStatus(
+  id: string,
+  status: DigitalPassStatus,
+): Promise<void> {
+  const path = `digital_passes/${id}`;
+  try {
+    await updateDoc(doc(db, 'digital_passes', id), {
+      status,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }

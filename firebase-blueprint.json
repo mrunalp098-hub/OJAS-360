@@ -9,7 +9,7 @@
         "email": { "type": "string", "format": "email", "maxLength": 200 },
         "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
         "role": { "type": "string", "enum": ["visitor", "volunteer", "admin"] },
-        "preferredLanguage": { "type": "string", "enum": ["en", "hi", "mr"] },
+        "preferredLanguage": { "type": "string", "enum": ["en", "hi", "mr", "gu", "ta", "te", "kn", "bn", "fr", "es", "ja"] },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -220,6 +220,26 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["requestId", "ownerUid", "requesterName", "category", "details", "status", "createdAt", "updatedAt"]
+    },
+    "DigitalPass": {
+      "title": "DigitalPass",
+      "description": "Pilgrim QR digital pass and slot booking.",
+      "type": "object",
+      "properties": {
+        "passId": { "type": "string", "minLength": 6, "maxLength": 40, "pattern": "^[A-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "pilgrimName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "passType": { "type": "string", "enum": ["Snan Slot", "Peak Shuttle", "Experience Centre", "Ghat Darshan"] },
+        "sectorLocation": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "scheduledDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "timeSlot": { "type": "string", "minLength": 3, "maxLength": 60 },
+        "groupSize": { "type": "integer" },
+        "qrToken": { "type": "string", "minLength": 8, "maxLength": 120 },
+        "status": { "type": "string", "enum": ["Active", "Used", "Cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["passId", "ownerUid", "pilgrimName", "passType", "sectorLocation", "scheduledDate", "timeSlot", "groupSize", "qrToken", "status", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -258,6 +278,10 @@
     "/assistance_requests/{requestId}": {
       "schema": { "$ref": "#/entities/AssistanceRequest" },
       "description": "Pilgrim handholding requests restricted to owner and admins."
+    },
+    "/digital_passes/{passId}": {
+      "schema": { "$ref": "#/entities/DigitalPass" },
+      "description": "Pilgrim QR digital passes restricted to owner and admins."
     }
   }
 }

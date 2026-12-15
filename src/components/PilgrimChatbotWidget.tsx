@@ -36,6 +36,8 @@ interface PilgrimChatbotWidgetProps {
   importantDates: ImportantDateItem[];
   announcements: AnnouncementItem[];
   onNavigate: (route: NavRoute) => void;
+  isOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 interface ChatMessage {
@@ -58,8 +60,15 @@ export function PilgrimChatbotWidget({
   importantDates,
   announcements,
   onNavigate,
+  isOpen: controlledOpen,
+  onOpenChange,
 }: PilgrimChatbotWidgetProps) {
-  const [isOpen, setIsOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const isOpen = controlledOpen ?? internalOpen;
+  const setIsOpen = (next: boolean) => {
+    setInternalOpen(next);
+    onOpenChange?.(next);
+  };
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -115,7 +124,8 @@ export function PilgrimChatbotWidget({
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setIsOpen(false);
+        setInternalOpen(false);
+        onOpenChange?.(false);
         launcherRef.current?.focus();
       }
     };
@@ -124,7 +134,7 @@ export function PilgrimChatbotWidget({
       window.clearTimeout(timer);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen]);
+  }, [isOpen, onOpenChange]);
 
   const sendMessage = async (rawQuestion: string, isRetry = false) => {
     const cleanQuestion = rawQuestion.trim();
@@ -300,7 +310,7 @@ export function PilgrimChatbotWidget({
           type="button"
           onClick={() => setIsOpen(true)}
           aria-label={t.chatbot.launcherAria}
-          className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 h-11 px-4 inline-flex items-center gap-2.5 rounded-full bg-[#0B1F3A] hover:bg-[#132E52] text-white border border-[#D95F02]/70 shadow-lg transition-colors cursor-pointer whitespace-nowrap"
+          className="hidden lg:inline-flex fixed bottom-6 right-6 z-40 h-11 px-4 items-center gap-2.5 rounded-full bg-[#0D2C3A] hover:bg-[#133A4C] text-white border border-[#D95F02]/75 shadow-lg transition-colors cursor-pointer whitespace-nowrap"
         >
           <MessageSquareText className="w-4 h-4 text-[#F4A261] shrink-0" aria-hidden="true" />
           <span className="text-xs font-semibold tracking-wide">
@@ -314,7 +324,7 @@ export function PilgrimChatbotWidget({
           role="dialog"
           aria-modal="false"
           aria-labelledby="pilgrim-chatbot-title"
-          className="fixed bottom-4 right-4 left-4 sm:left-auto sm:w-[420px] h-[min(600px,calc(100dvh-2rem))] z-50 flex flex-col bg-white border border-stone-300 rounded-xl shadow-2xl overflow-hidden"
+          className="fixed bottom-20 lg:bottom-4 right-3 left-3 sm:left-auto sm:right-4 sm:w-[420px] h-[min(560px,calc(100dvh-6.5rem))] lg:h-[min(600px,calc(100dvh-2rem))] z-50 flex flex-col bg-white border border-stone-300 rounded-2xl shadow-2xl overflow-hidden"
         >
           {/* Header */}
           <header className="bg-[#0B1F3A] text-white px-4 py-3.5 border-b-2 border-[#D95F02] flex items-center justify-between gap-3 shrink-0">

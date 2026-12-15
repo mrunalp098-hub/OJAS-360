@@ -1,4 +1,5 @@
 import type {
+  DigitalPassFormInput,
   FaqEntry,
   InternationalVisitorFormInput,
   KumbhEvent,
@@ -7,7 +8,7 @@ import type {
 } from '../types/kumbh';
 
 export function generateRegistrationId(
-  prefix: 'VOL' | 'INT' | 'REQ',
+  prefix: 'VOL' | 'INT' | 'REQ' | 'PAS',
   now: Date = new Date(),
   randomSuffix?: string,
 ): string {
@@ -255,9 +256,30 @@ export function validateInternationalVisitorForm(
   return errors;
 }
 
+export function validateDigitalPassForm(
+  input: DigitalPassFormInput,
+): Record<string, string> {
+  const errors: Record<string, string> = {};
+  if (!input.pilgrimName || input.pilgrimName.trim().length < 2 || input.pilgrimName.trim().length > 120) {
+    errors.pilgrimName = 'Enter pilgrim full name (2–120 characters).';
+  }
+  if (!input.sectorLocation || input.sectorLocation.trim().length < 2) {
+    errors.sectorLocation = 'Select a ghat, terminal, or venue.';
+  }
+  if (!input.scheduledDate || input.scheduledDate.trim().length < 8) {
+    errors.scheduledDate = 'Select a valid date.';
+  }
+  if (!input.timeSlot || input.timeSlot.trim().length < 3) {
+    errors.timeSlot = 'Select a preferred time window.';
+  }
+  if (!Number.isInteger(input.groupSize) || input.groupSize < 1 || input.groupSize > 20) {
+    errors.groupSize = 'Group size must be between 1 and 20 pilgrims.';
+  }
+  return errors;
+}
+
 export function sanitizeCsvCell(value: unknown): string {
   const raw = value == null ? '' : String(value);
-  // Neutralize CSV formula injection (=, +, -, @, tab, CR)
   const neutralized = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
   const escaped = neutralized.replace(/"/g, '""');
   return `"${escaped}"`;
@@ -353,109 +375,4 @@ export function buildRegistrationSlipText(fields: {
     divider,
     fields.disclaimer ?? 'Keep this Registration ID for local desk coordination.',
   ].join('\n');
-}
-
-export type SosUrgencyType =
-  | 'Medical Emergency'
-  | 'Crowd / Security Distress'
-  | 'Senior / Mobility Urgent';
-
-export type LostFoundReportType = 'Missing Person' | 'Lost Item';
-
-export interface SosQuickFormInput {
-  requesterName: string;
-  urgencyType: SosUrgencyType;
-  locationSector: string;
-  contactPhone?: string;
-  notes: string;
-}
-
-export interface LostFoundQuickFormInput {
-  reporterName: string;
-  reportType: LostFoundReportType;
-  subjectNameOrItem: string;
-  lastSeenLocation: string;
-  contactPhone?: string;
-  description: string;
-}
-
-export function mapSosTypeToAssistanceCategory(
-  urgencyType: SosUrgencyType,
-): 'Medical Guidance' | 'General' | 'Senior Citizen' {
-  switch (urgencyType) {
-    case 'Medical Emergency':
-      return 'Medical Guidance';
-    case 'Senior / Mobility Urgent':
-      return 'Senior Citizen';
-    case 'Crowd / Security Distress':
-    default:
-      return 'General';
-  }
-}
-
-export function buildSosAssistanceDetails(input: SosQuickFormInput): string {
-  const phone = input.contactPhone?.trim() || 'Not provided';
-  const formatted = `[EMERGENCY SOS - ${input.urgencyType}] Sector/Ghat: ${input.locationSector.trim()} | Contact: ${phone} | Situation: ${input.notes.trim()}`;
-  return formatted.slice(0, 1000);
-}
-
-export function validateSosQuickForm(
-  input: SosQuickFormInput,
-): Record<string, string> {
-  const errors: Record<string, string> = {};
-  const cleanName = input.requesterName.trim();
-  const cleanLocation = input.locationSector.trim();
-  const cleanNotes = input.notes.trim();
-
-  if (cleanName.length < 2 || cleanName.length > 120) {
-    errors.requesterName = 'Please enter caller/pilgrim name (2–120 characters).';
-  }
-  if (cleanLocation.length < 2 || cleanLocation.length > 120) {
-    errors.locationSector = 'Please select or enter the current ghat or sector.';
-  }
-  if (cleanNotes.length < 5) {
-    errors.notes = 'Please briefly describe the emergency (at least 5 characters).';
-  }
-  if (input.contactPhone && input.contactPhone.trim().length > 0 && input.contactPhone.trim().length < 7) {
-    errors.contactPhone = 'Enter a valid callback phone number or leave blank.';
-  }
-  return errors;
-}
-
-export function buildLostFoundAssistanceDetails(
-  input: LostFoundQuickFormInput,
-): string {
-  const phone = input.contactPhone?.trim() || 'Not provided';
-  const formatted = `[LOST & FOUND - ${input.reportType}] Subject/Item: ${input.subjectNameOrItem.trim()} | Last Seen: ${input.lastSeenLocation.trim()} | Contact: ${phone} | Details: ${input.description.trim()}`;
-  return formatted.slice(0, 1000);
-}
-
-export function validateLostFoundQuickForm(
-  input: LostFoundQuickFormInput,
-): Record<string, string> {
-  const errors: Record<string, string> = {};
-  const cleanReporter = input.reporterName.trim();
-  const cleanSubject = input.subjectNameOrItem.trim();
-  const cleanLocation = input.lastSeenLocation.trim();
-  const cleanDesc = input.description.trim();
-
-  if (cleanReporter.length < 2 || cleanReporter.length > 120) {
-    errors.reporterName = 'Please enter reporter name (2–120 characters).';
-  }
-  if (cleanSubject.length < 2 || cleanSubject.length > 120) {
-    errors.subjectNameOrItem =
-      input.reportType === 'Missing Person'
-        ? 'Please enter the missing person’s name.'
-        : 'Please enter the lost item or document name.';
-  }
-  if (cleanLocation.length < 2 || cleanLocation.length > 120) {
-    errors.lastSeenLocation = 'Please enter the last seen ghat or transit sector.';
-  }
-  if (cleanDesc.length < 5) {
-    errors.description = 'Please share identifying details (clothing, age, color, etc.).';
-  }
-  if (input.contactPhone && input.contactPhone.trim().length > 0 && input.contactPhone.trim().length < 7) {
-    errors.contactPhone = 'Enter a valid callback phone number or leave blank.';
-  }
-  return errors;
 }

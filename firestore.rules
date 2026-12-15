@@ -55,7 +55,7 @@ service cloud.firestore {
         && isValidStr(data.email, 3, 200)
         && isValidStr(data.displayName, 1, 120)
         && data.role in ['visitor', 'volunteer', 'admin']
-        && data.preferredLanguage in ['en', 'hi', 'mr']
+        && data.preferredLanguage in ['en', 'hi', 'mr', 'gu', 'ta', 'te', 'kn', 'bn', 'fr', 'es', 'ja']
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -241,6 +241,32 @@ service cloud.firestore {
         && data.category in ['Senior Citizen', 'Differently-Abled', 'Medical Guidance', 'Lost & Found', 'International Support', 'General']
         && isValidStr(data.details, 10, 1000)
         && data.status in ['Open', 'In Progress', 'Resolved']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDigitalPass(data) {
+      return data.keys().hasAll([
+          'passId', 'ownerUid', 'pilgrimName', 'passType', 'sectorLocation',
+          'scheduledDate', 'timeSlot', 'groupSize', 'qrToken', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'passId', 'ownerUid', 'pilgrimName', 'passType', 'sectorLocation',
+          'scheduledDate', 'timeSlot', 'groupSize', 'qrToken', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidStr(data.passId, 6, 40)
+        && data.passId.matches('^[A-Z0-9_\\-]+$')
+        && isValidId(data.ownerUid)
+        && isValidStr(data.pilgrimName, 2, 120)
+        && data.passType in ['Snan Slot', 'Peak Shuttle', 'Experience Centre', 'Ghat Darshan']
+        && isValidStr(data.sectorLocation, 2, 120)
+        && isValidStr(data.scheduledDate, 8, 20)
+        && isValidStr(data.timeSlot, 3, 60)
+        && data.groupSize is int && data.groupSize >= 1 && data.groupSize <= 20
+        && isValidStr(data.qrToken, 8, 120)
+        && data.status in ['Active', 'Used', 'Cancelled']
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -436,6 +462,37 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
       allow delete: if isSignedIn() && isValidId(requestId) && (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+
+    // Pilgrim QR Digital Passes (strict owner + admin)
+    match /digital_passes/{passId} {
+      allow get: if isValidId(passId) && isSignedIn() && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn()
+        && isValidId(passId)
+        && isValidDigitalPass(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().status == 'Active'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(passId)
+        && isValidDigitalPass(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().passId == existing().passId
+        && incoming().qrToken == existing().qrToken
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+          (
+            existing().ownerUid == request.auth.uid
+            && existing().status == 'Active'
+            && incoming().status == 'Cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if isSignedIn() && isValidId(passId) && (existing().ownerUid == request.auth.uid || isAdmin());
     }
   }
 }

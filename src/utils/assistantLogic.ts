@@ -51,7 +51,19 @@ export interface ParsedLine {
   segments: ParsedSegment[];
 }
 
-const VALID_LANGUAGES = new Set<LanguageCode>(['en', 'hi', 'mr']);
+const VALID_LANGUAGES = new Set<LanguageCode>([
+  'en',
+  'hi',
+  'mr',
+  'gu',
+  'ta',
+  'te',
+  'kn',
+  'bn',
+  'fr',
+  'es',
+  'ja',
+]);
 const MAX_MESSAGE_CHARS = 600;
 const MAX_HISTORY_TURNS = 10;
 const MAX_HISTORY_TEXT_CHARS = 1500;
@@ -179,12 +191,24 @@ export function buildPilgrimSystemInstruction(
   language: LanguageCode,
   portalContext: AssistantPortalContext,
 ): string {
+  const languageLabels: Record<LanguageCode, string> = {
+    en: 'English',
+    hi: 'Hindi (हिन्दी)',
+    mr: 'Marathi (मराठी)',
+    gu: 'Gujarati (ગુજરાતી)',
+    ta: 'Tamil (தமிழ்)',
+    te: 'Telugu (తెలుగు)',
+    kn: 'Kannada (ಕನ್ನಡ)',
+    bn: 'Bengali (বাংলা)',
+    fr: 'French (Français)',
+    es: 'Spanish (Español)',
+    ja: 'Japanese (日本語)',
+  };
+
   const languageDirective =
-    language === 'hi'
-      ? 'Primary portal language is Hindi (हिन्दी). Respond in clear, respectful Hindi (Devanagari script) unless the pilgrim explicitly writes in English or Marathi.'
-      : language === 'mr'
-        ? 'Primary portal language is Marathi (मराठी). Respond in clear, respectful Marathi (Devanagari script) unless the pilgrim explicitly writes in English or Hindi.'
-        : 'Primary portal language is English. Respond in clear, respectful English unless the pilgrim writes in Hindi or Marathi, in which case match their language.';
+    language === 'en'
+      ? 'Primary portal language is English. Respond in clear, respectful English unless the pilgrim writes in another language, in which case match their language.'
+      : `Primary portal language is ${languageLabels[language]}. Respond in clear, natural, respectful ${languageLabels[language]} unless the pilgrim explicitly writes in English or another language, in which case match their language.`;
 
   const publishedDatesSection =
     portalContext.importantDates.length > 0
@@ -240,7 +264,7 @@ export function buildPilgrimSystemInstruction(
     '',
     '5. EMERGENCY & LOST-AND-FOUND:',
     '   - Immediate Indian helplines: 112 (National Emergency), 108 (Ambulance), 100 (Police), 101 (Fire & Rescue).',
-    '   - Pilgrims can submit urgent SOS alerts or Khoya-Paya (Lost & Found) reports directly on the OJAS 360 homepage Quick Emergency widget or Handholding desk.',
+    '   - Pilgrims can view medical booths, Khoya-Paya (Lost & Found) desks, and submit requests under Services -> Handholding Desk or Emergency Services.',
     '',
     'LIVE PUBLISHED PORTAL DATA:',
     'Important Dates:',

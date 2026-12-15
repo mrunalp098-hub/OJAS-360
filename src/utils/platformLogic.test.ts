@@ -1,21 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildLostFoundAssistanceDetails,
   buildRegistrationSlipText,
-  buildSosAssistanceDetails,
   filterEvents,
   filterVolunteers,
   generateRegistrationId,
   getCountdownParts,
-  mapSosTypeToAssistanceCategory,
   maskPassportNumber,
   matchFaqAssistant,
   sanitizeCsvCell,
   serializeToCsv,
+  validateDigitalPassForm,
   validateInternationalVisitorForm,
-  validateLostFoundQuickForm,
-  validateSosQuickForm,
   validateVolunteerForm,
 } from './platformLogic';
 import type { FaqEntry, KumbhEvent, VolunteerPublicProfile } from '../types/kumbh';
@@ -29,6 +25,10 @@ test('generateRegistrationId formats predictable prefixes', () => {
   assert.equal(
     generateRegistrationId('INT', fixedDate, '9Z7Q'),
     'KMN-INT-2707-9Z7Q',
+  );
+  assert.equal(
+    generateRegistrationId('PAS', fixedDate, 'QR44'),
+    'KMN-PAS-2707-QR44',
   );
 });
 
@@ -154,6 +154,32 @@ test('validateInternationalVisitorForm blocks departure before arrival', () => {
   assert.ok(errors.nashikDepartureDate);
 });
 
+test('validateDigitalPassForm validates pass creation fields', () => {
+  const invalid = validateDigitalPassForm({
+    pilgrimName: 'A',
+    passType: 'Snan Slot',
+    sectorLocation: '',
+    scheduledDate: '',
+    timeSlot: '',
+    groupSize: 0,
+  });
+  assert.ok(invalid.pilgrimName);
+  assert.ok(invalid.sectorLocation);
+  assert.ok(invalid.scheduledDate);
+  assert.ok(invalid.timeSlot);
+  assert.ok(invalid.groupSize);
+
+  const valid = validateDigitalPassForm({
+    pilgrimName: 'Prakash Joshi',
+    passType: 'Snan Slot',
+    sectorLocation: 'Ramkund Ghat',
+    scheduledDate: '2027-08-15',
+    timeSlot: '06:00 AM - 08:00 AM',
+    groupSize: 4,
+  });
+  assert.deepEqual(valid, {});
+});
+
 test('serializeToCsv neutralizes CSV formula injection', () => {
   assert.equal(sanitizeCsvCell('=CMD()'), `"'=CMD()"`);
   const csv = serializeToCsv(
@@ -207,68 +233,3 @@ test('buildRegistrationSlipText renders readable confirmation slip', () => {
   assert.ok(slip.includes('Registration ID: KMN-VOL-2707-AB12'));
   assert.ok(slip.includes('Full Name: Ananya Kulkarni'));
 });
-
-test('SOS quick form validation, mapping, and Firestore-compatible payload builder', () => {
-  assert.equal(mapSosTypeToAssistanceCategory('Medical Emergency'), 'Medical Guidance');
-  assert.equal(mapSosTypeToAssistanceCategory('Senior / Mobility Urgent'), 'Senior Citizen');
-  assert.equal(mapSosTypeToAssistanceCategory('Crowd / Security Distress'), 'General');
-
-  const invalid = validateSosQuickForm({
-    requesterName: 'A',
-    urgencyType: 'Medical Emergency',
-    locationSector: '',
-    contactPhone: '123',
-    notes: 'hi',
-  });
-  assert.ok(invalid.requesterName);
-  assert.ok(invalid.locationSector);
-  assert.ok(invalid.contactPhone);
-  assert.ok(invalid.notes);
-
-  const validInput = {
-    requesterName: 'Suresh Patil',
-    urgencyType: 'Medical Emergency' as const,
-    locationSector: 'Ramkund Ghat',
-    contactPhone: '+91 9823000000',
-    notes: 'Pilgrim dizzy near Gate 2 hydration post',
-  };
-  assert.deepEqual(validateSosQuickForm(validInput), {});
-
-  const details = buildSosAssistanceDetails(validInput);
-  assert.ok(details.startsWith('[EMERGENCY SOS - Medical Emergency]'));
-  assert.ok(details.includes('Ramkund Ghat'));
-  assert.ok(details.length >= 10 && details.length <= 1000);
-});
-
-test('Lost & Found quick form validation and structured details builder', () => {
-  const invalid = validateLostFoundQuickForm({
-    reporterName: '',
-    reportType: 'Missing Person',
-    subjectNameOrItem: '',
-    lastSeenLocation: '',
-    contactPhone: '12',
-    description: 'no',
-  });
-  assert.ok(invalid.reporterName);
-  assert.ok(invalid.subjectNameOrItem);
-  assert.ok(invalid.lastSeenLocation);
-  assert.ok(invalid.contactPhone);
-  assert.ok(invalid.description);
-
-  const validInput = {
-    reporterName: 'Kavita Deshpande',
-    reportType: 'Missing Person' as const,
-    subjectNameOrItem: 'Elderly companion near holding gate',
-    lastSeenLocation: 'Panchavati Sector B',
-    contactPhone: '',
-    description: 'Wearing white kurta and orange shawl, last seen around 08:30 AM',
-  };
-  assert.deepEqual(validateLostFoundQuickForm(validInput), {});
-
-  const details = buildLostFoundAssistanceDetails(validInput);
-  assert.ok(details.startsWith('[LOST & FOUND - Missing Person]'));
-  assert.ok(details.includes('Contact: Not provided'));
-  assert.ok(details.includes('Panchavati Sector B'));
-  assert.ok(details.length >= 10 && details.length <= 1000);
-});
-

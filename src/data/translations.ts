@@ -1,4 +1,9 @@
 import type { LanguageCode } from '../types/kumbh';
+import {
+  SUPER_APP_PACK,
+  SUPPORTED_LANGUAGES,
+  type SuperAppPackEntry,
+} from './superAppPack';
 
 export interface ServiceCardTranslation {
   title: string;
@@ -174,66 +179,7 @@ export interface TranslationBundle {
     search: string;
     resetFilters: string;
   };
-  quickEmergency: {
-    kicker: string;
-    title: string;
-    subtitle: string;
-    tapToDial: string;
-    helpline112: string;
-    helpline108: string;
-    helpline100: string;
-    helpline101: string;
-    sosTitle: string;
-    sosSubtitle: string;
-    sosUrgencyLabel: string;
-    sosMedical: string;
-    sosSecurity: string;
-    sosSenior: string;
-    sosNameLabel: string;
-    sosNamePlaceholder: string;
-    sosSectorLabel: string;
-    sosCustomSectorPlaceholder: string;
-    sosPhoneLabel: string;
-    sosPhonePlaceholder: string;
-    sosNotesLabel: string;
-    sosNotesPlaceholder: string;
-    sosSubmit: string;
-    sosSubmitting: string;
-    sosConfirmTitle: string;
-    sosConfirmBody: string;
-    sosLifeThreatNote: string;
-    lostTitle: string;
-    lostSubtitle: string;
-    lostTypeLabel: string;
-    lostTypePerson: string;
-    lostTypeItem: string;
-    lostReporterLabel: string;
-    lostReporterPlaceholder: string;
-    lostSubjectPersonLabel: string;
-    lostSubjectItemLabel: string;
-    lostSubjectPersonPlaceholder: string;
-    lostSubjectItemPlaceholder: string;
-    lostLocationLabel: string;
-    lostPhoneLabel: string;
-    lostDescLabel: string;
-    lostDescPlaceholder: string;
-    lostSubmit: string;
-    lostSubmitting: string;
-    lostConfirmTitle: string;
-    lostConfirmBody: string;
-    lostDeskNote: string;
-    openHandholdingDesk: string;
-    fileAnother: string;
-    selectLocationPrompt: string;
-    otherSectorOption: string;
-    sectorOptions: {
-      ramkund: string;
-      panchavati: string;
-      tapovan: string;
-      trimbakeshwar: string;
-      railway: string;
-    };
-  };
+  superApp: SuperAppPackEntry;
   chatbot: {
     launcherLabel: string;
     launcherAria: string;
@@ -260,7 +206,7 @@ export interface TranslationBundle {
   };
 }
 
-export const TRANSLATIONS: Record<LanguageCode, TranslationBundle> = {
+const BASE_TRANSLATIONS: Record<'en' | 'hi' | 'mr', TranslationBundle> = {
   en: {
     langLabel: 'English',
     brandTitle: 'OJAS 360',
@@ -473,69 +419,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationBundle> = {
       search: 'Search',
       resetFilters: 'Reset',
     },
-    quickEmergency: {
-      kicker: 'Immediate Pilgrim Response · 24×7 Support',
-      title: 'Quick Emergency SOS & Lost & Found',
-      subtitle:
-        'Dial official Indian emergency helplines immediately or log an urgent location alert or Khoya-Paya (Lost & Found) report straight to the pilgrim coordination desk.',
-      tapToDial: 'Call now',
-      helpline112: 'National Emergency',
-      helpline108: 'Ambulance & Medical',
-      helpline100: 'Police Control',
-      helpline101: 'Fire & Rescue',
-      sosTitle: 'Emergency SOS Alert',
-      sosSubtitle: 'Log urgent medical, crowd, or mobility distress at your sector.',
-      sosUrgencyLabel: 'Emergency Type *',
-      sosMedical: 'Medical Emergency',
-      sosSecurity: 'Crowd / Security Distress',
-      sosSenior: 'Senior / Mobility Urgent',
-      sosNameLabel: 'Caller / Pilgrim Name *',
-      sosNamePlaceholder: 'Enter full name',
-      sosSectorLabel: 'Current Ghat / Sector *',
-      sosCustomSectorPlaceholder: 'Specify gate, holding zone, or landmark',
-      sosPhoneLabel: 'Callback Mobile (Optional)',
-      sosPhonePlaceholder: '+91 98XXXXXXXX',
-      sosNotesLabel: 'Situation Details *',
-      sosNotesPlaceholder: 'Describe symptoms, nearby landmark, or exact assistance needed...',
-      sosSubmit: 'Send Immediate SOS Alert',
-      sosSubmitting: 'Dispatching SOS Alert...',
-      sosConfirmTitle: 'SOS Alert Logged with Tracking ID',
-      sosConfirmBody:
-        'For life-threatening emergencies, call 112 or 108 immediately in addition to this logged request.',
-      sosLifeThreatNote: 'Call 112 / 108 immediately for life-threatening emergencies.',
-      lostTitle: 'Khoya-Paya · Lost & Found Desk',
-      lostSubtitle: 'Report a missing family member or lost bag/document for desk coordination.',
-      lostTypeLabel: 'Report Category *',
-      lostTypePerson: 'Missing Person / Companion',
-      lostTypeItem: 'Lost Item / Document',
-      lostReporterLabel: 'Reporter Name *',
-      lostReporterPlaceholder: 'Your full name',
-      lostSubjectPersonLabel: 'Missing Person Name / Relation *',
-      lostSubjectItemLabel: 'Lost Item / Document Name *',
-      lostSubjectPersonPlaceholder: 'Name or relation',
-      lostSubjectItemPlaceholder: 'Item or document name',
-      lostLocationLabel: 'Last Seen Ghat / Location *',
-      lostPhoneLabel: 'Contact Mobile (Optional)',
-      lostDescLabel: 'Identifying Details *',
-      lostDescPlaceholder: 'Clothing color, age, language spoken, bag markings, or approximate time...',
-      lostSubmit: 'Submit Lost & Found Report',
-      lostSubmitting: 'Recording Report...',
-      lostConfirmTitle: 'Lost & Found Report Recorded',
-      lostConfirmBody:
-        'Keep this reference ID when visiting the nearest Khoya-Paya booth near Ramkund, Panchavati, or transit hubs.',
-      lostDeskNote: 'Reports sync directly with the Handholding & Khoya-Paya Desk.',
-      openHandholdingDesk: 'Open Handholding Desk',
-      fileAnother: 'Submit Another',
-      selectLocationPrompt: 'Select ghat or sector...',
-      otherSectorOption: 'Other Location / Sector',
-      sectorOptions: {
-        ramkund: 'Ramkund Ghat',
-        panchavati: 'Panchavati Sector',
-        tapovan: 'Tapovan Ghat',
-        trimbakeshwar: 'Trimbakeshwar / Kushavarta',
-        railway: 'Nashik Road Railway Station',
-      },
-    },
+    superApp: SUPER_APP_PACK.en,
     chatbot: {
       launcherLabel: 'Pilgrim AI Guide',
       launcherAria: 'Open OJAS 360 Pilgrim AI Guide',
@@ -790,69 +674,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationBundle> = {
       search: 'खोजें',
       resetFilters: 'रीसेट',
     },
-    quickEmergency: {
-      kicker: 'तत्काल तीर्थयात्री सहायता · 24×7 प्रतिक्रिया',
-      title: 'त्वरित आपातकालीन SOS एवं खोया-पाया डेस्क',
-      subtitle:
-        'तत्काल भारतीय आपातकालीन हेल्पलाइन पर कॉल करें या अपने वर्तमान घाट/सेक्टर से आपात सहायता अथवा खोया-पाया रिपोर्ट सीधे समन्वय डेस्क को भेजें।',
-      tapToDial: 'कॉल करें',
-      helpline112: 'राष्ट्रीय आपातकाल',
-      helpline108: 'एम्बुलेंस एवं चिकित्सा',
-      helpline100: 'पुलिस नियंत्रण',
-      helpline101: 'अग्निशमन एवं बचाव',
-      sosTitle: 'आपातकालीन SOS अलर्ट',
-      sosSubtitle: 'अपने सेक्टर में तत्काल चिकित्सा, भीड़ सुरक्षा या वरिष्ठ सहायता की सूचना भेजें।',
-      sosUrgencyLabel: 'आपातकाल का प्रकार *',
-      sosMedical: 'चिकित्सा आपातकाल',
-      sosSecurity: 'भीड़ / सुरक्षा सहायता',
-      sosSenior: 'वरिष्ठ / दिव्यांग तत्काल सहायता',
-      sosNameLabel: 'यात्री / कॉलर का नाम *',
-      sosNamePlaceholder: 'पूरा नाम दर्ज करें',
-      sosSectorLabel: 'वर्तमान घाट / सेक्टर *',
-      sosCustomSectorPlaceholder: 'नजदीकी गेट, होल्डिंग ज़ोन या स्थान लिखें',
-      sosPhoneLabel: 'संपर्क मोबाइल नंबर (वैकल्पिक)',
-      sosPhonePlaceholder: '+91 98XXXXXXXX',
-      sosNotesLabel: 'स्थिति का विवरण *',
-      sosNotesPlaceholder: 'लक्षण, नजदीकी पहचान चिह्न या आवश्यक सहायता लिखें...',
-      sosSubmit: 'तत्काल SOS अलर्ट भेजें',
-      sosSubmitting: 'SOS अलर्ट भेजा जा रहा है...',
-      sosConfirmTitle: 'SOS अलर्ट ट्रैकिंग ID के साथ दर्ज हुआ',
-      sosConfirmBody:
-        'गंभीर या जीवन-संकट स्थिति में इस अनुरोध के साथ-साथ तुरंत 112 या 108 पर कॉल करें।',
-      sosLifeThreatNote: 'जीवन-संकट की स्थिति में तुरंत 112 / 108 पर कॉल करें।',
-      lostTitle: 'खोया-पाया · गुमशुदा सहायता डेस्क',
-      lostSubtitle: 'बिछड़े परिजन या खोए हुए सामान/दस्तावेज़ की तुरंत रिपोर्ट दर्ज करें।',
-      lostTypeLabel: 'रिपोर्ट का प्रकार *',
-      lostTypePerson: 'गुमशुदा व्यक्ति / साथी',
-      lostTypeItem: 'खोया सामान / दस्तावेज़',
-      lostReporterLabel: 'सूचना देने वाले का नाम *',
-      lostReporterPlaceholder: 'आपका पूरा नाम',
-      lostSubjectPersonLabel: 'गुमशुदा व्यक्ति का नाम / संबंध *',
-      lostSubjectItemLabel: 'खोई वस्तु / दस्तावेज़ का नाम *',
-      lostSubjectPersonPlaceholder: 'नाम या संबंध लिखें',
-      lostSubjectItemPlaceholder: 'वस्तु या दस्तावेज़ का नाम',
-      lostLocationLabel: 'अंतिम देखा गया घाट / स्थान *',
-      lostPhoneLabel: 'संपर्क मोबाइल नंबर (वैकल्पिक)',
-      lostDescLabel: 'पहचान का विवरण *',
-      lostDescPlaceholder: 'कपड़ों का रंग, आयु, भाषा, बैग की पहचान या अनुमानित समय...',
-      lostSubmit: 'खोया-पाया रिपोर्ट दर्ज करें',
-      lostSubmitting: 'रिपोर्ट दर्ज हो रही है...',
-      lostConfirmTitle: 'खोया-पाया रिपोर्ट सफलतापूर्वक दर्ज हुई',
-      lostConfirmBody:
-        'रामकुंड, पंचवटी या मुख्य परिवहन केंद्र के खोया-पाया बूथ पर जाते समय यह संदर्भ ID साथ रखें।',
-      lostDeskNote: 'रिपोर्ट सीधे यात्री सहायता एवं खोया-पाया डेस्क से जुड़ती है।',
-      openHandholdingDesk: 'यात्री सहायता डेस्क खोलें',
-      fileAnother: 'एक और रिपोर्ट भेजें',
-      selectLocationPrompt: 'घाट या सेक्टर चुनें...',
-      otherSectorOption: 'अन्य स्थान / सेक्टर',
-      sectorOptions: {
-        ramkund: 'रामकुंड घाट',
-        panchavati: 'पंचवटी सेक्टर',
-        tapovan: 'तपोवन घाट',
-        trimbakeshwar: 'त्र्यंबकेश्वर / कुशावर्त',
-        railway: 'नाशिक रोड रेलवे स्टेशन',
-      },
-    },
+    superApp: SUPER_APP_PACK.hi,
     chatbot: {
       launcherLabel: 'तीर्थयात्री AI सहायक',
       launcherAria: 'ओजस 360 तीर्थयात्री AI सहायक खोलें',
@@ -1107,69 +929,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationBundle> = {
       search: 'शोधा',
       resetFilters: 'रीसेट',
     },
-    quickEmergency: {
-      kicker: 'तातडीचे भाविक सहाय्य · 24×7 प्रतिसाद',
-      title: 'तातडीचे आपत्कालीन SOS व हरवले-सापडले कक्ष',
-      subtitle:
-        'अधिकृत आपत्कालीन हेल्पलाइनवर थेट कॉल करा किंवा आपल्या सध्याच्या घाट/सेक्टरमधून तातडीचा SOS अथवा हरवले-सापडले (खोया-पाया) अहवाल समन्वय कक्षाकडे नोंदवा.',
-      tapToDial: 'कॉल करा',
-      helpline112: 'राष्ट्रीय आपत्कालीन सेवा',
-      helpline108: 'रुग्णवाहिका व वैद्यकीय',
-      helpline100: 'पोलीस नियंत्रण',
-      helpline101: 'अग्निशमन व बचाव',
-      sosTitle: 'आपत्कालीन SOS अलर्ट',
-      sosSubtitle: 'वैद्यकीय, गर्दी सुरक्षा किंवा ज्येष्ठ नागरिक मदतीसाठी तातडीचा संदेश पाठवा.',
-      sosUrgencyLabel: 'तातडीचा प्रकार *',
-      sosMedical: 'वैद्यकीय आणीबाणी',
-      sosSecurity: 'गर्दी / सुरक्षा मदत',
-      sosSenior: 'ज्येष्ठ / दिव्यांग तातडीची मदत',
-      sosNameLabel: 'भाविक / कॉलरचे नाव *',
-      sosNamePlaceholder: 'पूर्ण नाव प्रविष्ट करा',
-      sosSectorLabel: 'सध्याचा घाट / सेक्टर *',
-      sosCustomSectorPlaceholder: 'जवळचे गेट, होल्डिंग झोन किंवा खूण लिहा',
-      sosPhoneLabel: 'संपर्क मोबाइल क्रमांक (ऐच्छिक)',
-      sosPhonePlaceholder: '+91 98XXXXXXXX',
-      sosNotesLabel: 'परिस्थितीचा तपशील *',
-      sosNotesPlaceholder: 'लक्षणे, जवळची खूण किंवा आवश्यक असलेली मदत स्पष्ट करा...',
-      sosSubmit: 'तातडीचा SOS अलर्ट पाठवा',
-      sosSubmitting: 'SOS अलर्ट पाठवला जात आहे...',
-      sosConfirmTitle: 'SOS अलर्ट ट्रॅकिंग ID सह नोंदवला गेला',
-      sosConfirmBody:
-        'जीवघेण्या किंवा गंभीर आणीबाणीच्या वेळी या नोंदीसोबतच ताबडतोब 112 किंवा 108 वर कॉल करा.',
-      sosLifeThreatNote: 'गंभीर आणीबाणीच्या वेळी तात्काळ 112 / 108 वर कॉल करा.',
-      lostTitle: 'खोया-पाया · हरवले व सापडले कक्ष',
-      lostSubtitle: 'हरवलेली व्यक्ती किंवा हरवलेली बॅग/कागदपत्रांची त्वरित नोंद करा.',
-      lostTypeLabel: 'नोंदीचा प्रकार *',
-      lostTypePerson: 'हरवलेली व्यक्ती / सोबती',
-      lostTypeItem: 'हरवलेली वस्तू / कागदपत्र',
-      lostReporterLabel: 'माहिती देणाऱ्याचे नाव *',
-      lostReporterPlaceholder: 'तुमचे पूर्ण नाव',
-      lostSubjectPersonLabel: 'हरवलेल्या व्यक्तीचे नाव / नाते *',
-      lostSubjectItemLabel: 'हरवलेल्या वस्तूचे / कागदपत्राचे नाव *',
-      lostSubjectPersonPlaceholder: 'नाव किंवा नाते लिहा',
-      lostSubjectItemPlaceholder: 'वस्तू किंवा कागदपत्राचे नाव',
-      lostLocationLabel: 'शेवटी पाहिलेला घाट / ठिकाण *',
-      lostPhoneLabel: 'संपर्क मोबाइल क्रमांक (ऐच्छिक)',
-      lostDescLabel: 'ओळखीचा तपशील *',
-      lostDescPlaceholder: 'कपड्यांचा रंग, वय, भाषा, बॅगची खूण किंवा अंदाजे वेळ...',
-      lostSubmit: 'हरवले-सापडले नोंद पाठवा',
-      lostSubmitting: 'नोंद जतन केली जात आहे...',
-      lostConfirmTitle: 'हरवले-सापडले नोंद यशस्वीरित्या जतन झाली',
-      lostConfirmBody:
-        'रामकुंड, पंचवटी किंवा मुख्य वाहतूक केंद्रातील खोया-पाया कक्षाशी संपर्क साधताना हा संदर्भ क्रमांक सोबत ठेवा.',
-      lostDeskNote: 'नोंद थेट भाविक सहाय्य व खोया-पाया कक्षाशी जोडली जाते.',
-      openHandholdingDesk: 'भाविक सहाय्य कक्ष उघडा',
-      fileAnother: 'आणखी एक नोंद करा',
-      selectLocationPrompt: 'घाट किंवा सेक्टर निवडा...',
-      otherSectorOption: 'इतर ठिकाण / सेक्टर',
-      sectorOptions: {
-        ramkund: 'रामकुंड घाट',
-        panchavati: 'पंचवटी सेक्टर',
-        tapovan: 'तपोवन घाट',
-        trimbakeshwar: 'त्र्यंबकेश्वर / कुशावर्त',
-        railway: 'नाशिक रोड रेल्वे स्थानक',
-      },
-    },
+    superApp: SUPER_APP_PACK.mr,
     chatbot: {
       launcherLabel: 'भाविक AI मार्गदर्शक',
       launcherAria: 'ओजस 360 भाविक AI मार्गदर्शक उघडा',
@@ -1214,4 +974,64 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationBundle> = {
       quickNavHandholding: 'भाविक सहाय्य',
     },
   },
+};
+
+function makeExtendedBundle(code: Exclude<LanguageCode, 'en' | 'hi' | 'mr'>): TranslationBundle {
+  const en = BASE_TRANSLATIONS.en;
+  const pack = SUPER_APP_PACK[code];
+  const langMeta = SUPPORTED_LANGUAGES.find((l) => l.code === code);
+  return {
+    ...en,
+    langLabel: langMeta?.nativeName ?? code.toUpperCase(),
+    brandTitle: pack.brandTitle,
+    visionTagline: pack.visionTagline,
+    nav: {
+      ...en.nav,
+      home: pack.bottomNav.home,
+      schedule: en.nav.schedule,
+      adminLogin: pack.profilePage.openAdminBtn,
+      adminConsole: pack.profilePage.openAdminBtn,
+    },
+    navbar: {
+      ...en.navbar,
+      signIn: pack.profilePage.signInBtn,
+      signOut: pack.profilePage.signOutBtn,
+      guestActive: pack.profilePage.guestModeLabel,
+    },
+    hero: {
+      ...en.hero,
+      kicker: pack.superHome.heroEyebrow,
+      headline: pack.superHome.heroTitle,
+      subtitle: pack.superHome.heroBody,
+      primaryCta: pack.superHome.primaryBtn,
+      secondaryCta: pack.superHome.secondaryBtn,
+    },
+    footer: {
+      ...en.footer,
+      description: pack.visionTagline,
+    },
+    chatbot: {
+      ...en.chatbot,
+      launcherLabel: pack.chatbotShort.launcherLabel,
+      title: pack.chatbotShort.title,
+      subtitle: pack.chatbotShort.subtitle,
+      inputPlaceholder: pack.chatbotShort.inputPlaceholder,
+      sendLabel: pack.chatbotShort.sendLabel,
+    },
+    superApp: pack,
+  };
+}
+
+export const TRANSLATIONS: Record<LanguageCode, TranslationBundle> = {
+  en: BASE_TRANSLATIONS.en,
+  hi: BASE_TRANSLATIONS.hi,
+  mr: BASE_TRANSLATIONS.mr,
+  gu: makeExtendedBundle('gu'),
+  ta: makeExtendedBundle('ta'),
+  te: makeExtendedBundle('te'),
+  kn: makeExtendedBundle('kn'),
+  bn: makeExtendedBundle('bn'),
+  fr: makeExtendedBundle('fr'),
+  es: makeExtendedBundle('es'),
+  ja: makeExtendedBundle('ja'),
 };

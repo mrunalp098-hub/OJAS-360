@@ -2,14 +2,14 @@
 
 @layer base {
   :root {
-    --font-display: 'Cormorant Garamond', Georgia, serif;
-    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-display: 'Cormorant Garamond', 'Noto Sans Devanagari', Georgia, serif;
+    --font-sans: 'Plus Jakarta Sans', 'Noto Sans Devanagari', 'Noto Sans Gujarati', 'Noto Sans Tamil', 'Noto Sans Telugu', 'Noto Sans Kannada', 'Noto Sans Bengali', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, monospace;
   }
 
   html {
     font-family: var(--font-sans);
-    background-color: #FAF9F6;
+    background-color: #FAF8F4;
     color: #0B1F3A;
     -webkit-font-smoothing: antialiased;
   }
@@ -17,8 +17,9 @@
   body {
     margin: 0;
     min-height: 100vh;
-    background-color: #FAF9F6;
+    background-color: #FAF8F4;
     color: #0B1F3A;
+    overflow-x: hidden;
   }
 
   h1, h2, .font-display {

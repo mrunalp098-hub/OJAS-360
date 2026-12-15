@@ -1,7 +1,22 @@
-export type LanguageCode = 'en' | 'hi' | 'mr';
+export type LanguageCode =
+  | 'en'
+  | 'hi'
+  | 'mr'
+  | 'gu'
+  | 'ta'
+  | 'te'
+  | 'kn'
+  | 'bn'
+  | 'fr'
+  | 'es'
+  | 'ja';
 
 export type NavRoute =
   | 'home'
+  | 'map'
+  | 'services'
+  | 'bookings'
+  | 'profile'
   | 'schedule'
   | 'important-dates'
   | 'volunteer'
@@ -10,6 +25,69 @@ export type NavRoute =
   | 'experience-centre'
   | 'about-kumbh'
   | 'admin';
+
+export type MapCategory =
+  | 'all'
+  | 'ghat'
+  | 'temple'
+  | 'accommodation'
+  | 'transport'
+  | 'emergency';
+
+export type CrowdLevel = 'Low' | 'Moderate' | 'High';
+
+export interface KumbhPlaceNode {
+  id: string;
+  name: string;
+  nativeName?: string;
+  category: Exclude<MapCategory, 'all'>;
+  zone: 'Nashik Core' | 'Panchavati' | 'Outer Transit' | 'Trimbakeshwar';
+  x: number; // 0..1000 SVG map X
+  y: number; // 0..600 SVG map Y
+  crowdLevel: CrowdLevel;
+  crowdWaitMins: number;
+  accessible: boolean;
+  shuttleConnected: boolean;
+  distanceFromRamkundKm: number;
+  walkMinsFromNearestHub: number;
+  nearestHubId: string;
+  facilities: string[];
+  description: string;
+  advisoryNote: string;
+}
+
+export type PassType =
+  | 'Snan Slot'
+  | 'Peak Shuttle'
+  | 'Experience Centre'
+  | 'Ghat Darshan';
+
+export type DigitalPassStatus = 'Active' | 'Used' | 'Cancelled';
+
+export interface DigitalPassRecord {
+  id: string;
+  passId: string;
+  ownerUid: string;
+  pilgrimName: string;
+  passType: PassType;
+  sectorLocation: string;
+  scheduledDate: string;
+  timeSlot: string;
+  groupSize: number;
+  qrToken: string;
+  status: DigitalPassStatus;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface DigitalPassFormInput {
+  pilgrimName: string;
+  passType: PassType;
+  sectorLocation: string;
+  scheduledDate: string;
+  timeSlot: string;
+  groupSize: number;
+}
 
 export type EventCategory =
   | 'Shahi Snan'
